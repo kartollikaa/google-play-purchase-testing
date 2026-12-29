@@ -1,88 +1,88 @@
-# Журнал пробы: `<приложение>`, `<дата>`
+# Trial log: `<app>`, `<date>`
 
-> Заполненный журнал держите в закрытом месте. Без token, номеров заказов, почты, serial телефона и снимков оплаты.
+> Keep the filled-in log in a private place. No tokens, order numbers, email addresses, phone serials or payment screenshots.
 
-**Кто:** проводит — ____; владелец аккаунта — ____.
-**Начало (UTC):** ____. **Товар выключить не позже (UTC):** ____. **Кто выключает, если проба оборвалась:** ____.
-**Телефон:** Android ____, Chrome ____, Play Store ____, приложение ____, установлено из ____.
+**Who:** runs the trial: ____; account owner: ____.
+**Start (UTC):** ____. **Turn the product off no later than (UTC):** ____. **Who turns it off if the trial breaks off:** ____.
+**Phone:** Android ____, Chrome ____, Play Store ____, app ____, installed from ____.
 
-## Согласия владельца
+## The owner's consent
 
-| Что | Да или нет | Когда |
+| What | Yes or no | When |
 |---|---|---|
-| Товар с ценой может стать виден на публичной странице | | |
-| Пока товар включён, его за настоящие деньги смогут купить посторонние; что делать с такой покупкой: ____ | | |
-| Условия, payments profile, налоговая категория | | |
+| A product with a price may become visible on the public page | | |
+| While the product is on, outsiders can buy it for real money; what to do with such a purchase: ____ | | |
+| Terms, payments profile, tax category | | |
 
-## До включения товара
+## Before turning the product on
 
-- [ ] License testing сохранён, проверено после перезагрузки
-- [ ] Платит аккаунт из списка тестировщиков
-- [ ] Доступна одна страна, новые выключены, проверено после перезагрузки
-- [ ] Публичная страница снята до и после, или её нет; продающее приложение для сравнения строку показало
-- [ ] Чужой аккаунт и запрос без входа получают 404 на месте пробы
-- [ ] Список покупок читается без ошибки
-- [ ] Напоминание о выключении поставлено, ответственный назначен
+- [ ] License testing is saved, checked after a reload
+- [ ] The paying account is on the tester list
+- [ ] One country is available, new ones are off, checked after a reload
+- [ ] The public page was captured before and after, or there is none; the selling app used for comparison did show the line
+- [ ] Another account and a signed-out request get a 404 at the trial location
+- [ ] The purchase list can be read without an error
+- [ ] The switch-off reminder is set, the responsible person assigned
 
-## После включения, до первой оплаты
+## After turning it on, before the first payment
 
-- [ ] Цена читается
-- [ ] В раскрытом окне Google аккаунт тестировщика
-- [ ] Проверка окна отказала на неверной карте
+- [ ] The price can be read
+- [ ] The expanded Google window shows the tester's account
+- [ ] The window check refused a wrong card
 
-## Изменения в живых системах
+## Changes to live systems
 
-| Время (UTC) | Где | Что изменили | Как отменить | Отменено (UTC) |
+| Time (UTC) | Where | What changed | How to undo | Undone (UTC) |
 |---|---|---|---|---|
 | | License testing | | | |
-| | Товар, страны | | | |
-| | Товар включён | | Deactivate | |
-| | Сервер: allow-list, страница | | | |
+| | Product, countries | | | |
+| | Product turned on | | Deactivate | |
+| | Server: allow-list, page | | | |
 
-## Случаи
+## Cases
 
-Вид приложения: нативное / TWA / WebView / через plugin. Шаги и ожидания — в [таблице случаев](../docs/cases.md#таблица). Скопируйте их сюда **до** пробы. Перед каждой оплатой: тестовый заказ — да, нужная карта — да.
+Kind of app: native / TWA / WebView / through a plugin. Steps and expectations are in the [case table](../docs/cases.md#the-table). Copy them here **before** the trial. Before every payment: test order, yes; the right card, yes.
 
-| # | Случай | Шаги | Карта | Ожидание | Что получил клиент | Что показал Google: окно и заказ | Что должен сервер | Что сделал сервер | Итог | Время (UTC) |
+| # | Case | Steps | Card | Expected | What the client got | What Google showed: window and order | What the server must do | What the server did | Result | Time (UTC) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Прочитать цену | | — | | | | | | | |
-| 2 | Закрыть окно | | | | | | | | | |
-| 3 | Отказ карты | | always declines | | | | | | | |
-| 4 | Успех | | always approves | | | | | | | |
-| 5 | Купить снова после consume | | always approves | | | | | | | |
-| 6 | Купить снова без consume | | always approves | | | | | | | |
-| 7 | Оплачено, consume не было, перезапуск | | always approves | | | | | | | |
-| 8 | Не подтверждать больше 3 минут | | always approves | | | | | | | |
-| 9 | Медленная, потом оплачена | | slow, approves | | | | | | | |
-| 10 | Медленная, потом отказ | | slow, declines | | | | | | | |
-| 11 | Просьба выдать, пока оплата ждёт | | slow, approves | | | | | | | |
-| 12 | Спор о платеже | | approves, charges back | | | | | | | |
-| 13 | Возврат владельцем | | always approves | | | | | | | |
-| 14 | Сеть пропала или приложение убито | | always approves | | | | | | | |
-| 15 | Тот же token дважды | | — | | | | | | | |
-| 16 | Другой аккаунт на том же телефоне | | always approves | | | | | | | |
-| 17 | Чужой настоящий и выдуманный token | | — | | | | | | | |
-| 18 | Вечный товар, если продаёте | | always approves | | | | | | | |
-| | Свои случаи платформы: [N1–N9](../docs/native.md#случаи-только-для-нативного), [T1–T7](../docs/twa.md#случаи-только-для-twa), [S1–S15](../docs/subscriptions.md#случаи) | | | | | | | | | |
+| 1 | Read the price | | — | | | | | | | |
+| 2 | Close the window | | | | | | | | | |
+| 3 | Card declined | | always declines | | | | | | | |
+| 4 | Success | | always approves | | | | | | | |
+| 5 | Buy again after consume | | always approves | | | | | | | |
+| 6 | Buy again without consume | | always approves | | | | | | | |
+| 7 | Paid, not consumed, restart | | always approves | | | | | | | |
+| 8 | Do not acknowledge for more than 3 minutes | | always approves | | | | | | | |
+| 9 | Slow card, then paid | | slow, approves | | | | | | | |
+| 10 | Slow card, then declined | | slow, declines | | | | | | | |
+| 11 | Ask for a grant while the payment is pending | | slow, approves | | | | | | | |
+| 12 | Payment dispute | | approves, charges back | | | | | | | |
+| 13 | Refund by the owner | | always approves | | | | | | | |
+| 14 | The network drops or the app is killed | | always approves | | | | | | | |
+| 15 | The same token twice | | — | | | | | | | |
+| 16 | Another account on the same phone | | always approves | | | | | | | |
+| 17 | Someone else's real token and a made-up one | | — | | | | | | | |
+| 18 | A permanent product, if you sell one | | always approves | | | | | | | |
+| | Cases of your platform: [N1–N9](../docs/native.md#native-only-cases), [T1–T7](../docs/twa.md#twa-only-cases), [S1–S15](../docs/subscriptions.md#cases) | | | | | | | | | |
 
-Итог: **совпало**, **не совпало** или **не проверяли** и почему.
+Result: **matched**, **did not match**, or **not checked** and why.
 
-## Поломки
+## Failures
 
-| Что увидели | Предположение | Одно изменение | Ошибка ушла? | Доказано? |
+| What we saw | Assumption | One change | Did the error go away? | Proven? |
 |---|---|---|---|---|
 | | | | | |
 
-## Исправления в этом журнале
+## Corrections to this log
 
-- ____ (UTC): раньше написано «____», это неверно, потому что ____.
+- ____ (UTC): it said "____" before; that is wrong because ____.
 
-## Уборка
+## Clean-up
 
-- [ ] Товар выключен, после перезагрузки Inactive. Время (UTC): ____
-- [ ] У каждой покупки известен конец, ожидающих нет
-- [ ] Чужих заказов за время пробы нет, или владелец о них знает
-- [ ] Режим «придержать consume» снят, сервер завершает покупки сам
-- [ ] Страница и allow-list удалены, тестировщик получает 404
-- [ ] Снимки, дампы и логи удалены
-- [ ] Осталось нарочно: ____
+- [ ] The product is off, Inactive after a reload. Time (UTC): ____
+- [ ] Every purchase has a known end, none are pending
+- [ ] There are no orders by outsiders for the trial period, or the owner knows about them
+- [ ] The "hold back consume" mode is lifted, the server finishes purchases by itself
+- [ ] The page and the allow-list are removed, the tester gets a 404
+- [ ] Screenshots, dumps and logs are deleted
+- [ ] Left on purpose: ____

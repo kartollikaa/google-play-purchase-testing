@@ -1,114 +1,207 @@
-# Как проверять покупки через Google Play
+# Testing purchases through Google Play
 
-Пошаговая инструкция, как проверить покупки в Android-приложении **тестовыми картами, без настоящих денег**: от пустого Play Console до уборки после пробы. Подходит и нативному приложению, и сайту внутри приложения.
+A step-by-step guide to checking in-app purchases on Android **with test cards and no real money**: from an empty Play Console to the clean-up after the trial. It covers native apps and websites inside an app (Trusted Web Activity).
 
-*A Russian-language guide to testing Google Play Billing purchases, for native Android apps and Trusted Web Activities.*
+**Who it is for:** a developer, a tester or an AI agent doing this for the first time.
 
-**Для кого:** для разработчика, тестировщика или AI-агента, который делает это впервые.
+**Start here:** [the trial, step by step](docs/trial.md).
 
-**С чего начать:** [проба по шагам](docs/trial.md). Нужен только справочник — смотрите [карту файлов](#что-где-лежит).
+## Contents
 
-## Зачем это нужно
+- [Why one successful purchase is not enough](#why-one-successful-purchase-is-not-enough)
+- [Three rules](#three-rules)
+- [How a purchase goes](#how-a-purchase-goes)
+- [Which app do you have](#which-app-do-you-have)
+- [What you need](#what-you-need)
+- [The trial in six steps](#the-trial-in-six-steps)
+- [What you will see on the phone](#what-you-will-see-on-the-phone)
+- [Which cases to run](#which-cases-to-run)
+- [When something goes wrong](#when-something-goes-wrong)
+- [Templates and tools](#templates-and-tools)
+- [All files](#all-files)
+- [How far to trust this guide](#how-far-to-trust-this-guide)
+- [License](#license)
 
-Купить один раз и увидеть «успешно» — мало. Ошибки в оплате прячутся в других случаях:
+## Why one successful purchase is not enough
 
-- карта отложила платёж, а приложение уже выдало товар бесплатно;
-- человек заплатил, приложение закрылось, и товар не пришёл;
-- одна покупка пришла дважды, и товар начислили два раза;
-- деньги вернули, а товар остался;
-- сервер не подтвердил покупку, и через три дня Google сам вернул деньги.
+Buying once and seeing "success" proves little. Payment bugs hide elsewhere:
 
-Здесь есть [таблица из 18 общих случаев](docs/cases.md#таблица) — что сделать и чего ждать — и отдельные случаи для каждого вида приложения.
+- the card delayed the payment, and the app has already given the product away for free;
+- the person paid, the app was closed, and the product never came;
+- one purchase arrived twice, and the product was credited twice;
+- the money was returned, and the product stayed;
+- the server did not acknowledge the purchase, and Google returned the money after three days.
 
-## Три главных правила
+This guide has a [table of 18 common cases](docs/cases.md#the-table), with what to do and what to expect in each, plus separate cases for every kind of app.
 
-1. **Сначала License testing, потом первая оплата.** Без него тестировщик [платит по-настоящему](https://developer.android.com/google/play/billing/test/setup#test-tracks), даже в testing track.
-2. **Token — это не оплата.** Purchase token приходит и тогда, когда деньги ещё не получены. Товар выдаёт сервер, когда Google ответил [`PURCHASED`](https://developer.android.com/google/play/billing/integrate#pending).
-3. **Отказ и ожидание проверяют так же тщательно, как успех.**
+## Three rules
 
-```mermaid
-flowchart TD
-    A[Нажали «Купить»] --> B[Окно Google Play]
-    B -->|закрыли или карта отклонена| C[Товара нет, можно купить снова]
-    B -->|пришёл token| D[Сервер спрашивает Google о состоянии]
-    D -->|PENDING| E[Ждём, товар не выдаём]
-    E --> D
-    D -->|CANCELLED| C
-    D -->|PURCHASED| F[Сервер выдаёт товар один раз]
-    F --> G[consume или acknowledge]
-```
-
-## Что у вас за приложение
-
-Консоль, тестовые карты и сервер одинаковые, а клиент — нет. Найдите свою строку.
-
-| Что у вас | Главное отличие | Читать |
-|---|---|---|
-| **Нативное** приложение, Flutter, React Native | Приложение само видит, что оплата ещё ждёт. Итог может прийти, когда экран уже закрыт | [native.md](docs/native.md) |
-| **Сайт в приложении** через Trusted Web Activity | Страница получает только token и не отличает ожидание от оплаты. Всё решает сервер | [twa.md](docs/twa.md) |
-| Сайт в приложении через WebView | Покупку ведёт нативный код | [platforms.md](docs/platforms.md#webview--это-не-twa) |
-| Обычный сайт в браузере | Google Play не участвует, нужен другой платёжный сервис | [platforms.md](docs/platforms.md#один-товар-в-приложении-и-на-сайте) |
-
-Не уверены — [сравнение видов приложений](docs/platforms.md).
-
-## Как проходит проба
-
-| Шаг | Что делаете | Подробно |
-|---|---|---|
-| 0. Договориться | Кто что делает, какие случаи проверяете, когда выключите товар | [trial.md](docs/trial.md#0-договориться) |
-| 1. Консоль | Тестировщики, сборка, товар и цена. Товар пока **не** продаётся | [play-console.md](docs/play-console.md) |
-| 2. Сервер | Проверка оплаты, выдача, уведомления | [server.md](docs/server.md) |
-| 3. Телефон | Сборка из Google Play и нужный аккаунт | [phone.md](docs/phone.md) |
-| 4. Случаи | Включить товар, пройти таблицу, записать результаты | [cases.md](docs/cases.md) |
-| 5. Уборка | Выключить товар, закрыть все покупки, убрать пробную страницу | [trial.md](docs/trial.md#5-прибрать) |
-
-Понадобятся аккаунт разработчика с payments profile, приложение в testing track, Android-телефон с Google Play и сервер с доступом к Google Play Developer API.
+1. **License testing first, the first payment second.** Without it a tester [pays for real](https://developer.android.com/google/play/billing/test/setup#test-tracks), even in a testing track.
+2. **A token is not a payment.** A purchase token also arrives when the money has not been received yet. The server grants the product once Google has answered [`PURCHASED`](https://developer.android.com/google/play/billing/integrate#pending).
+3. **Test a decline and a wait as carefully as a success.**
 
 > [!WARNING]
-> Пока товар включён, его могут купить и посторонние, за настоящие деньги. Безопаснее пробовать, пока приложение есть только в Internal testing, и заранее назначить время выключения.
-> Перед каждой оплатой читайте окно Google: там должно быть написано, что заказ тестовый.
+> While the product is on, outsiders can buy it too, for real money. It is safer to run the trial while the app exists only in Internal testing, and to set the switch-off time in advance.
+> Read the Google window before every payment: it must say that this is a test order.
 
-## Что где лежит
+## How a purchase goes
 
-| Файл | Что внутри |
+![A person taps Buy, the Google Play window opens, the client gets a token. The server asks Google for the state and grants the product only for PURCHASED](docs/images/purchase-flow.svg)
+
+1. **The person taps Buy**, and Google Play shows its own window. Your code does not see what happens inside.
+2. **The client gets a token**, or an error if the window was closed or the card declined. A token only means that a purchase has started.
+3. **The client sends the token to your server.** The server can also hear about the purchase from Google, through RTDN notifications.
+4. **The server asks Google for the state.** `PENDING` means wait, `CANCELLED` means grant nothing, `PURCHASED` means grant the product, once.
+5. **The purchase is finished**: consume for a product that can be bought again, acknowledge for a permanent one. Otherwise Google returns the money after three days, and for a tester [after three minutes](https://developer.android.com/google/play/billing/test/one-time).
+
+The full algorithm, protection against a double grant, and refunds are in [server.md](docs/server.md).
+
+## Which app do you have
+
+![A native app talks to Google Play through the Billing Library. A page in a TWA goes through Chrome and the app shell. The server is the same for both](docs/images/native-and-twa.svg)
+
+The console, the test cards and the server are the same. The client is not. Find your row.
+
+| What you have | The main difference | Read |
+|---|---|---|
+| A **native** app, Flutter, React Native | The app itself sees that a payment is pending. The outcome can arrive after the screen is closed | [native.md](docs/native.md) |
+| A **website in an app**, through a Trusted Web Activity | The page gets only a token and cannot tell waiting from paid. The server decides everything | [twa.md](docs/twa.md) |
+| A website in an app, through a WebView | Native code runs the purchase | [platforms.md](docs/platforms.md#webview-is-not-twa) |
+| An ordinary website in a browser | Google Play is not involved, you need another payment provider | [platforms.md](docs/platforms.md#one-product-in-the-app-and-on-the-website) |
+
+Not sure? See the [full comparison](docs/platforms.md). Selling subscriptions? Read [what changes](docs/subscriptions.md) as well.
+
+## What you need
+
+- a Google Play developer account linked to a payments profile;
+- an app with Billing in a testing track, best of all Internal testing;
+- an Android phone with Google Play and a tester's Google account;
+- a server with access to the Google Play Developer API. Without one you can still check the window, a cancel and a decline, but not the grant;
+- the account owner's consent to turn the product on for the trial.
+
+## The trial in six steps
+
+![Six steps: agree, console, server, phone, cases, clean up. The product is on only during the cases](docs/images/trial-route.svg)
+
+| Step | What you do | How you know it is done |
+|---|---|---|
+| [0. Agree](docs/trial.md#0-agree-first) | Decide who does what, which cases you run and when the product goes off | The case table is filled in, the owner agreed |
+| [1. Console](docs/play-console.md) | Set up testers, the build, the product and its price. The product is **not** on sale yet | License testing is still there after a reload, the product is a Draft in one country |
+| [2. Server](docs/server.md) | Set up the payment check, the grant and the notifications | A test notification reached your code |
+| [3. Phone](docs/phone.md) | Install the build from Google Play, check the paying account | The purchase list answers without an error |
+| [4. Cases](docs/cases.md) | Turn the product on, go through the table, write down every result | Every case has a result, or "not checked" and a reason |
+| [5. Clean up](docs/trial.md#5-clean-up) | Turn the product off, close every purchase, remove the trial page | The console shows Inactive after a reload |
+
+The checklists for all the steps are in [trial.md](docs/trial.md).
+
+## What you will see on the phone
+
+**Test cards.** Once License testing is on, Google Play offers special payment methods. If they are missing, stop: the payment would be real.
+
+<img src="docs/images/google-test-cards.png" width="380" alt="Google Play payment methods: slow test card that approves, test card that always approves, test card that always declines, slow test card that declines">
+
+| Card | What it checks |
 |---|---|
-| [docs/trial.md](docs/trial.md) | **Начните отсюда.** Вся проба по шагам, с checklists |
-| [docs/play-console.md](docs/play-console.md) | Тестировщики, товар, цена, страны, включение и выключение, возвраты |
-| [docs/cases.md](docs/cases.md) | Тестовые карты и таблица случаев |
-| [docs/server.md](docs/server.md) | Как проверить оплату и выдать товар один раз, RTDN, автотесты |
-| [docs/phone.md](docs/phone.md) | Телефон, управление с компьютера, проверка перед «Купить» |
-| [docs/platforms.md](docs/platforms.md) | Сравнение нативного приложения, TWA, WebView и сайта |
-| [docs/native.md](docs/native.md) | Коды ответа, подмена ошибок Google, случаи N1–N9 |
-| [docs/twa.md](docs/twa.md) | Связь с Chrome, поиск поломок, случаи T1–T7 |
-| [docs/subscriptions.md](docs/subscriptions.md) | Чем отличаются подписки, случаи S1–S15 |
+| Test card, always approves | Success, consume, buying again |
+| Test card, always declines | A decline |
+| Slow test card, approves after a few minutes | Waiting, then paid |
+| Slow test card, declines after a few minutes | Waiting, then cancelled |
+| Test card, approves then charges back | A dispute |
 
-**Заготовки, которые можно взять себе:**
+**Play Billing Lab.** Google's own app for testers. It can switch the country and simulate errors that you cannot cause on purpose. Do not turn on real payment methods in it.
 
-| Файл | Для чего |
+<p>
+<img src="docs/images/google-billing-lab.png" width="330" alt="Play Billing Lab dashboard with configuration and subscription settings">
+<img src="docs/images/google-response-simulator.png" width="250" alt="Response simulator: choose a response code for each Billing Library call">
+</p>
+
+<sub>Screenshots from Google's documentation: [test cards](https://developer.android.com/google/play/billing/test/one-time), [Play Billing Lab](https://developer.android.com/google/play/billing/test/setup), [Response Simulator](https://developer.android.com/google/play/billing/test-response-codes). [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), some resized. Your screens may look different.</sub>
+
+## Which cases to run
+
+If time is short, start with these. They cover the most expensive mistakes.
+
+| # | Case | What must happen |
+|---|---|---|
+| 2 | Close the window | Nothing is granted, you can buy again |
+| 3 | Card declined | Nothing is granted, the screen does not say "You cancelled" |
+| 4 | Success | The product is granted once, the purchase is finished |
+| 7 | Paid, the app is restarted | The purchase is found and finished |
+| 9 | Slow card, then paid | Nothing while it waits, then the product arrives by itself |
+| 10 | Slow card, then declined | The product is never granted |
+| 13 | Refund | The product is taken back once if the refund came with a revoke |
+| 15 | The same token twice | One grant |
+
+Then run the [whole table](docs/cases.md#the-table) and the cases of your platform: [N1–N9](docs/native.md#native-only-cases) for native, [T1–T7](docs/twa.md#twa-only-cases) for TWA, [S1–S15](docs/subscriptions.md#cases) for subscriptions.
+
+## When something goes wrong
+
+If the product is on, **turn it off first**, then look for the cause.
+
+| What you see | Where to look |
 |---|---|
-| [templates/trial-log.md](templates/trial-log.md) | Пустой журнал пробы. Заполненный храните в закрытом месте |
-| [templates/PlayBilling.kt](templates/PlayBilling.kt) | Каркас покупки разового товара на Kotlin |
-| [templates/trial-page.html](templates/trial-page.html) | Пробная страница для TWA: показывает ответы Google и прячет token |
-| [tools/pay_guard.py](tools/pay_guard.py) | [Проверка окна оплаты](docs/phone.md#проверка-перед-купить) перед нажатием. Сам скрипт ничего не нажимает |
+| No test cards in the payment window | [License testing](docs/play-console.md#1-license-testing): is this account on the list, was the change saved |
+| The product or price is missing | Native: [the checklist](docs/native.md#the-product-is-missing-from-the-answer). TWA: [the link with Chrome](docs/twa.md#check-in-this-order) |
+| `clientAppUnavailable` in a TWA | [How Chrome looks for the app](docs/twa.md#clientappunavailable-how-chrome-looks-for-the-app) |
+| "Already owned" on a second purchase | The first one was not finished: [case 6](docs/cases.md#the-table) |
+| A paid test order was refunded by itself | Nobody acknowledged it within [three minutes](docs/server.md#what-the-server-must-do) |
+| A response code you do not know | [Response codes](docs/native.md#response-codes) |
+| A cancel and a decline look the same | In a TWA [that is how it works](docs/cases.md#a-page-cannot-tell-a-decline-from-a-cancel) |
 
-## Чему здесь верить
+## Templates and tools
 
-| Метка | Что значит |
+Take what you need:
+
+- **[Trial log](templates/trial-log.md)**: consent, changes and how to undo them, the case table, the clean-up. Keep the filled-in one private.
+- **[PlayBilling.kt](templates/PlayBilling.kt)**: a Kotlin skeleton for buying a one-time product, behind an interface that is easy to fake in tests.
+- **[Trial page](templates/trial-page.html)** for a TWA: calls the APIs, prints the answers with times and hides the token.
+- **[pay_guard.py](tools/pay_guard.py)**: reads the payment window over `adb` and says STOP if it is not a test order. It never taps, and it [does not replace your own eyes](docs/phone.md#check-before-tapping-buy).
+
+<img src="docs/images/pay-guard.png" width="720" alt="pay_guard.py stops when a real card is visible or the test order notice is missing, and passes a test order with a test card">
+
+<sub>The script's real messages for made-up screens.</sub>
+
+<details>
+<summary>What the trial page looks like</summary>
+
+<img src="docs/images/trial-page.png" width="460" alt="Trial page: the price, a token shown only as its length, and the server's answer PENDING, not granted">
+
+<sub>The real page with simulated Google and server answers. The newest answer is at the top. A token came, but the server says `PENDING`, so nothing is granted.</sub>
+</details>
+
+## All files
+
+| File | What is inside |
 |---|---|
-| Ссылка на Google, Chrome или стандарт | Документировано. Страницы прочитаны в декабре 2026 |
-| **[Код]** | Прочитано в открытом исходном коде Chrome или Android Browser Helper в декабре 2026. Код меняется |
-| **[Наблюдение]** | Видели один раз на одном телефоне: Android 17, Chrome 158, декабрь 2026. Проверьте у себя |
-| **[Предположение]** | Вывод без проверки |
-| Без метки | Совет, как организовать работу |
+| [docs/trial.md](docs/trial.md) | **Start here.** The whole trial with checklists |
+| [docs/play-console.md](docs/play-console.md) | Testers, product, price, countries, turning on and off, refunds |
+| [docs/cases.md](docs/cases.md) | Test cards and the case table |
+| [docs/server.md](docs/server.md) | Checking a payment, granting once, RTDN, automated tests |
+| [docs/phone.md](docs/phone.md) | Driving the phone from a computer, the check before Buy |
+| [docs/platforms.md](docs/platforms.md) | Native, TWA, WebView and website compared |
+| [docs/native.md](docs/native.md) | Setup, response codes, simulated errors, cases N1–N9 |
+| [docs/twa.md](docs/twa.md) | The link with Chrome, finding failures, cases T1–T7 |
+| [docs/subscriptions.md](docs/subscriptions.md) | What changes for subscriptions, cases S1–S15 |
 
-**Что не проверено на телефоне:** нативное приложение, подписки, каркас на Kotlin и `pay_guard.py`. Каркас компилируется с Play Billing Library 9.1.0, у скрипта есть автотесты, а разделы написаны по документации Google.
-Если консоль или телефон показывают другое, верьте им.
+## How far to trust this guide
 
-## О чём здесь нет
+| Label | What it means |
+|---|---|
+| A link to Google, Chrome or a standard | Documented. The pages were read in December 2026 |
+| **[Code]** | Read in the open source code of Chrome or Android Browser Helper in December 2026. Code changes |
+| **[Observed]** | Seen once on one phone: Android 17, Chrome 158, December 2026. Check it on yours |
+| **[Assumed]** | A conclusion nobody has checked |
+| No label | Advice on how to organise the work |
 
-- **Google Pay API.** Это другое: кнопка оплаты [сохранённой картой](https://developers.google.com/pay/api/web/overview) на сайте или в приложении.
-- **App Store.** Там другие правила и свои тестовые покупки.
+**Not tried on a phone:** the native app, subscriptions, the Kotlin skeleton and `pay_guard.py`. The skeleton compiles against Play Billing Library 9.1.0, the script has automated tests, and those sections follow Google's documentation.
+If your console or phone shows something else, believe them.
 
-Все примеры вымышлены: приложение `com.example.app`, сайт `example.com`, товар `credits_pack`. Это не официальная документация Google.
+**Not covered:** the App Store, and the **Google Pay API**, which is a different thing: a button for paying with a [saved card](https://developers.google.com/pay/api/web/overview) on a website or in an app.
 
-Нашли ошибку или увидели на своём телефоне другое — откройте issue. Не прикладывайте token, номера заказов и почту.
+All examples are invented: the app `com.example.app`, the site `example.com`, the product `credits_pack`. This is not official Google documentation.
+
+Found a mistake, or saw something else on your phone? Open an issue. Do not attach tokens, order numbers or email addresses.
+
+## License
+
+[MIT](LICENSE) for the text, code and diagrams. The three `docs/images/google-*.png` screenshots come from [Android Developers](https://developer.android.com/license) and stay under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). Google Play is a trademark of Google LLC.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,15 +7,15 @@
 </head>
 <body>
 <h1>Purchase trial</h1>
-<p>Страница ничего не выдаёт и не погашает. Перед оплатой прочитайте окно Google: тестовый заказ и тестовая карта.</p>
+<p>This page grants nothing and consumes nothing. Before paying, read the Google window: a test order and a test card.</p>
 <p><button id="details">getDetails</button> <button id="list">listPurchases</button></p>
 <p><button id="buy">Buy</button> <button id="copy">Copy answers</button></p>
 <pre id="answers" style="white-space: pre-wrap"></pre>
 <script>
 'use strict';
 const PRODUCT = 'credits_pack';
-const ACCOUNT = ''; // obfuscatedAccountId вошедшего человека, подставляет сервер
-const SERVER = ''; // ваш endpoint, например '/trial/purchases'; пусто — только диагностика
+const ACCOUNT = ''; // obfuscatedAccountId of the signed-in person, filled in by the server
+const SERVER = ''; // your endpoint, for example '/trial/purchases'; empty means diagnostics only
 const PLAY = 'https://play.google.com/billing';
 const el = (id) => document.getElementById(id);
 const tokens = [];
@@ -62,7 +62,7 @@ async function play() {
   return window.getDigitalGoodsService(PLAY);
 }
 
-// Google Play берёт цену из консоли; total обязателен по стандарту, но не используется.
+// Google Play takes the price from the console; the standard requires total, but it is not used.
 const request = () => new PaymentRequest(
   [{ supportedMethods: PLAY, data: { sku: PRODUCT, ...(ACCOUNT && { obfuscatedAccountId: ACCOUNT }) } }],
   { total: { label: 'Total', amount: { currency: 'USD', value: '0' } } },
@@ -80,7 +80,7 @@ el('buy').onclick = () => call('show', async () => {
   const response = await request().show();
   print('response: token is NOT a payment, ask the server', response.details);
   await tellServer(response.details.purchaseToken);
-  await response.complete('unknown'); // исход знает только сервер
+  await response.complete('unknown'); // only the server knows the outcome
   return 'window closed';
 });
 el('copy').onclick = () => navigator.clipboard.writeText(el('answers').textContent);

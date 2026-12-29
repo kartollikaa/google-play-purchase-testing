@@ -1,85 +1,89 @@
-# Случаи
+# Cases
 
-Здесь случаи, общие для всех. Свои есть у [нативного приложения](native.md#случаи-только-для-нативного), у [TWA](twa.md#случаи-только-для-twa) и у [подписок](subscriptions.md).
+These cases apply to everyone. [Native apps](native.md#native-only-cases), [TWA](twa.md#twa-only-cases) and [subscriptions](subscriptions.md) have their own as well.
 
-Пустая таблица для заполнения — в [журнале](../templates/trial-log.md). Здесь — что делать и чего ждать.
+An empty table to fill in is in the [log](../templates/trial-log.md). This page says what to do and what to expect.
 
-## Тестовые карты
+## Test cards
 
-License tester видит в окне оплаты особые способы платежа. Их поведение описано [у Google](https://developer.android.com/google/play/billing/test/one-time);
-названия в окне могут немного отличаться («Test card…» или «Test instrument…»).
+A license tester sees special payment methods in the payment window. [Google describes](https://developer.android.com/google/play/billing/test/one-time) how they behave;
+the names in the window may differ slightly ("Test card…" or "Test instrument…").
 
-| Карта | Для чего |
+<img src="images/google-test-cards.png" width="380" alt="Google Play payment methods with four test cards">
+
+<sub>Screenshot from [Google's documentation](https://developer.android.com/google/play/billing/test/one-time), [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).</sub>
+
+| Card | What it is for |
 |---|---|
-| Test card, always approves | Успех, consume, повторная покупка |
-| Test card, always declines | Отказ банка |
-| Slow test card, approves after a few minutes | `PENDING`, затем `PURCHASED` |
-| Slow test card, declines after a few minutes | `PENDING`, затем отмена |
-| Test card, approves then charges back | Оплата, затем спор о платеже |
+| Test card, always approves | Success, consume, buying again |
+| Test card, always declines | A decline by the bank |
+| Slow test card, approves after a few minutes | `PENDING`, then `PURCHASED` |
+| Slow test card, declines after a few minutes | `PENDING`, then cancelled |
+| Test card, approves then charges back | A payment, then a dispute |
 
-## Главный урок: token — не оплата
+## The main lesson: a token is not a payment
 
-**[Наблюдение]** С медленной картой страница в TWA получила обычный успешный ответ **с purchase token** через четыре секунды после нажатия. Слова «pending» в нём
-не было. В консоли заказ в это время ещё ждал оплаты (в русской — «На рассмотрении»).
+**[Observed]** With a slow card, a page in a TWA got an ordinary successful response **with a purchase token** four seconds after the tap. The word "pending" was nowhere
+in it. At that moment the order in the console was still waiting for payment.
 
-**[Код]** Это объяснимо. Billing-модуль Android Browser Helper при ответе `OK`
-[отдаёт странице только token](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentActivity.java),
-без состояния. `listPurchases()` тоже не поможет: по [спецификации](https://wicg.github.io/digital-goods/) в ответе только `itemId` и `purchaseToken`.
+**[Code]** There is an explanation. On `OK`, the billing module of Android Browser Helper
+[gives the page only the token](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentActivity.java),
+without the state. `listPurchases()` does not help either: by the [specification](https://wicg.github.io/digital-goods/) it returns only `itemId` and `purchaseToken`.
 
-В нативном приложении состояние видно: [`getPurchaseState()`](https://developer.android.com/google/play/billing/integrate#pending). Но выдавать товар всё равно лучше серверу.
+A native app can see the state: [`getPurchaseState()`](https://developer.android.com/google/play/billing/integrate#pending). It is still better to let the server grant the product.
 
-Поэтому решает сервер. Что он обязан уметь — в [server.md](server.md).
+So the server decides. What it has to be able to do is in [server.md](server.md).
 
-## Таблица
+## The table
 
-В графе «Чего ждать» — документация, если не указано иное. «Клиент» — приложение или страница.
+"What to expect" comes from the documentation unless stated otherwise. "Client" means the app or the page.
 
-| # | Случай и шаги | Карта | Чего ждать | Что должен сервер |
+| # | Case and steps | Card | What to expect | What the server must do |
 |---|---|---|---|---|
-| 1 | **Прочитать цену** | — | Цена из консоли в валюте Play-аккаунта | — |
-| 2 | **Закрыть окно**, не платя | любая | Android: [`USER_CANCELED`](https://developer.android.com/google/play/billing/errors). Web: [`AbortError`](https://www.w3.org/TR/payment-request/#user-aborts-the-payment-request-algorithm). **[Наблюдение]** TWA: «Payment app returned RESULT_CANCELED code…» | Ничего не выдавать |
-| 3 | **Отказ карты** | always declines | Товара нет. **[Наблюдение]** Окно: «Error, Declined by always denied test instrument», кнопка «Got it»; страница получила **тот же** `AbortError`, что в случае 2; заказа в консоли не было | Ничего не выдавать |
-| 4 | **Успех** | always approves | Token; `PURCHASED`. В списке покупок она есть до consume и исчезает после | Выдать один раз, consume |
-| 5 | **Купить снова после consume** | always approves | [Новая покупка проходит](https://developer.android.com/google/play/billing/test/one-time), token другой | Выдать второй раз |
-| 6 | **Купить снова без consume** ([как его придержать](#как-придержать-consume)); уложиться в 3 минуты | always approves | Android: [`ITEM_ALREADY_OWNED`](https://developer.android.com/google/play/billing/errors). Web: ошибка | Доделать старую покупку, вторую не выдумывать |
-| 7 | **Оплачено, consume не было, перезапуск**; уложиться в 3 минуты | always approves | Список покупок [возвращает её](https://developer.android.com/google/play/billing/integrate#process) с тем же token | Найти по token и доделать |
-| 8 | **Не подтверждать больше 3 минут** | always approves | [Возврат, письмо тестировщику](https://developer.android.com/google/play/billing/test/one-time), возврат в заказах. Вторая проба: выдать, но не подтвердить | Не выдавал — ничего; выдал — отозвать |
-| 9 | **Медленная, потом оплачена.** Сразу смотреть консоль, потом перезапустить | slow, approves | Сначала `PENDING`, [через пару минут](https://developer.android.com/google/play/billing/test/one-time) `PURCHASED`. **[Наблюдение]** Token пришёл сразу, см. выше | Пока ждёт — не выдавать; потом выдать без участия человека |
-| 10 | **Медленная, потом отказ.** Перезапустить во время ожидания и после | slow, declines | Сначала `PENDING`, затем отмена; RTDN [`ONE_TIME_PRODUCT_CANCELED`](https://developer.android.com/google/play/billing/lifecycle/one-time) | Не выдать ни разу |
-| 11 | **Попросить свой сервер выдать товар, пока оплата ждёт** | slow, approves | Сервер отказывает. Сам consume у Google не пробовать: acknowledge ожидающей покупки [запрещён](https://developer.android.com/google/play/billing/integrate#pending) | Не выдать и не вызвать consume |
-| 12 | **Спор о платеже** | approves then charges back | [`PendingRefundReviewNotification`](https://developer.android.com/google/play/billing/test/one-time) вскоре после покупки. Это **просьба рассмотреть**, а не возврат: [ответить просят за 24 часа](https://developer.android.com/google/play/billing/rtdn-reference) | По просьбе право не отзывать; отозвать один раз, когда возврат подтверждён |
-| 13 | **Возврат владельцем**, с отзывом и без: две разные покупки. Перед возвратом убедиться, что заказ тестовый | always approves | [Разные последствия](play-console.md#5-заказы) | С отзывом — забрать один раз; без — ничего не узнает само |
-| 14 | **Сеть пропала или приложение убито** между оплатой и ответом | always approves | При следующем старте покупка [есть в списке](https://developer.android.com/google/play/billing/integrate#process), если сервер ещё не сделал consume | Выдать один раз, узнал он от телефона или из RTDN |
-| 15 | **Тот же token дважды**: одновременно от клиента и из RTDN; после consume; после потерянного ответа; после отзыва | — | — | Выдача одна; после отзыва — ни одной |
-| 16 | **Другой аккаунт вашего сервиса** на том же телефоне | always approves | Покупка принадлежит Google-аккаунту, Play её покажет обоим **[Предположение]** | Не отдать чужую покупку: сверить покупателя |
-| 17 | **Настоящий token, но чужой; и выдуманный** | — | Чужой Google подтвердит, выдуманный — нет | Не выдать ни по тому, ни по другому. Чужой отсеять самому |
-| 18 | **Вечный товар** (non-consumable), если такой продаёте: купить, переустановить приложение, купить ещё раз | always approves | После переустановки он [в списке](https://developer.android.com/google/play/billing/integrate#process), вторая покупка [не проходит](https://developer.android.com/google/play/billing/test/one-time#non-consumable). Чтобы повторить пробу, сделать возврат с отзывом | Acknowledge, а не consume; право вернуть после переустановки |
+| 1 | **Read the price** | — | The price from the console, in the Play account's currency | — |
+| 2 | **Close the window** without paying | any | Android: [`USER_CANCELED`](https://developer.android.com/google/play/billing/errors). Web: [`AbortError`](https://www.w3.org/TR/payment-request/#user-aborts-the-payment-request-algorithm). **[Observed]** TWA: "Payment app returned RESULT_CANCELED code…" | Grant nothing |
+| 3 | **Card declined** | always declines | No product. **[Observed]** The window said "Error, Declined by always denied test instrument" with a "Got it" button; the page got **the same** `AbortError` as in case 2; there was no order in the console | Grant nothing |
+| 4 | **Success** | always approves | A token; `PURCHASED`. The purchase is in the list before consume and gone after it | Grant once, consume |
+| 5 | **Buy again after consume** | always approves | [The new purchase goes through](https://developer.android.com/google/play/billing/test/one-time) with a different token | Grant a second time |
+| 6 | **Buy again without consume** ([how to hold it back](#how-to-hold-back-consume)); finish within 3 minutes | always approves | Android: [`ITEM_ALREADY_OWNED`](https://developer.android.com/google/play/billing/errors). Web: an error | Finish the old purchase, do not invent a second one |
+| 7 | **Paid, not consumed, restart**; finish within 3 minutes | always approves | The purchase list [returns it](https://developer.android.com/google/play/billing/integrate#process) with the same token | Find it by token and finish it |
+| 8 | **Do not acknowledge for more than 3 minutes** | always approves | [A refund and an email to the tester](https://developer.android.com/google/play/billing/test/one-time), a refund in the orders. Second run: grant but do not acknowledge | Not granted: nothing; granted: revoke |
+| 9 | **Slow card, then paid.** Look at the console at once, then restart | slow, approves | First `PENDING`, [a couple of minutes later](https://developer.android.com/google/play/billing/test/one-time) `PURCHASED`. **[Observed]** The token came at once, see above | Do not grant while it waits; then grant with no human action |
+| 10 | **Slow card, then declined.** Restart while it waits and after | slow, declines | First `PENDING`, then cancelled; RTDN [`ONE_TIME_PRODUCT_CANCELED`](https://developer.android.com/google/play/billing/lifecycle/one-time) | Never grant |
+| 11 | **Ask your own server to grant the product while the payment is pending** | slow, approves | The server refuses. Do not try consume at Google itself: acknowledging a pending purchase is [not allowed](https://developer.android.com/google/play/billing/integrate#pending) | Do not grant and do not call consume |
+| 12 | **Payment dispute** | approves then charges back | [`PendingRefundReviewNotification`](https://developer.android.com/google/play/billing/test/one-time) soon after the purchase. This is a **request for review**, not a refund: [you are asked to answer within 24 hours](https://developer.android.com/google/play/billing/rtdn-reference) | Do not revoke on the request; revoke once when the refund is confirmed |
+| 13 | **Refund by the owner**, with and without revoke: two separate purchases. Make sure the order is a test one first | always approves | [Different consequences](play-console.md#5-orders) | With revoke: take it back once; without: nobody will tell it |
+| 14 | **The network drops or the app is killed** between the payment and the response | always approves | On the next start the purchase [is in the list](https://developer.android.com/google/play/billing/integrate#process), unless the server has already consumed it | Grant once, whether it heard from the phone or from RTDN |
+| 15 | **The same token twice**: at once from the client and from RTDN; after consume; after a lost response; after a revoke | — | — | One grant; after a revoke, none |
+| 16 | **Another account of your service** on the same phone | always approves | The purchase belongs to the Google account, so Play shows it to both **[Assumed]** | Do not give away someone else's purchase: check the buyer |
+| 17 | **A real token that belongs to someone else; and a made-up one** | — | Google confirms the first and rejects the second | Grant for neither. Catching the first is your job |
+| 18 | **A permanent product** (non-consumable), if you sell one: buy, reinstall the app, buy again | always approves | After the reinstall it is [in the list](https://developer.android.com/google/play/billing/integrate#process), and a second purchase [does not go through](https://developer.android.com/google/play/billing/test/one-time#non-consumable). To repeat the trial, refund with revoke | Acknowledge, not consume; restore the right after a reinstall |
 
-Случаи 6 и 7 спорят со временем: на всё три минуты. Подготовьте следующий шаг до оплаты. В случае 9 те же три минуты начинаются, когда медленная карта заплатила:
-если сервер ещё не умеет consume, заказ вернётся сам, и это не поломка.
+Cases 6 and 7 race the clock: you have three minutes for everything. Prepare the next step before you pay. In case 9 the same three minutes start when the slow card pays:
+if the server cannot consume yet, the order refunds itself, and that is not a bug.
 
-### Как придержать consume
+### How to hold back consume
 
-Случаям 6–8 нужна оплаченная, но не подтверждённая покупка. **Не выключайте consume или acknowledge на всём сервере:** настоящие покупки тоже останутся без подтверждения и вернутся.
-Придерживать можно, только если верно всё сразу:
+Cases 6–8 need a purchase that is paid but not acknowledged. **Do not turn off consume or acknowledge for the whole server:** real purchases would go unacknowledged too, and be refunded.
+You may hold it back only if all of this is true:
 
-- покупатель в allow-list, **и** в ответе Google есть [`testPurchaseContext`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2) с типом `TEST`;
-- у режима есть время окончания, после которого он выключается сам;
-- в журнале записано, как его снять, а при уборке проверено, что он снят.
+- the buyer is on the allow-list **and** Google's answer has a [`testPurchaseContext`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2) of type `TEST`;
+- the mode has an end time, after which it turns itself off;
+- the log says how to lift it, and the clean-up checked that it is lifted.
 
-Так сделать не получается — отметьте случаи 6–8 «не проверяли».
+If you cannot do it this way, mark cases 6–8 "not checked".
 
-## Отказ и отмена неразличимы для страницы
+## A page cannot tell a decline from a cancel
 
-**[Код]** В TWA любой неудачный исход возвращается как `RESULT_CANCELED`: человек закрыл окно, карта отклонена, товар не найден или уже куплен. Причина
-[пишется в лог телефона](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentResult.java).
-Поэтому:
+**[Code]** In a TWA every unsuccessful outcome comes back as `RESULT_CANCELED`: the person closed the window, the card was declined, the product was not found or is already owned. The reason
+[goes to the phone's log](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentResult.java).
+So:
 
-- не пишите на экране «Вы отменили покупку». Верно в обоих случаях: «Покупка не завершена»;
-- после любого `AbortError` спросите список покупок: вдруг там есть незаконченная;
-- в аналитике это «не завершено», а не «передумал».
+- do not write "You cancelled the purchase" on the screen. "The purchase was not completed" is true either way;
+- after any `AbortError`, ask for the purchase list: there may be an unfinished one;
+- in analytics this is "not completed", not "changed their mind".
 
-## Записывать сразу
+## Write it down at once
 
-Для каждого случая: время в UTC, карта, ответ клиента (без token и номера заказа), что было в окне, состояние заказа, что сделал сервер. Номер заказа и token
-в документы не идут: различайте покупки как «покупка 1», «покупка 2».
+For every case: the time in UTC, the card, the client's answer (without the token and order number), what the window showed, the order state, what the server did. Order numbers and tokens
+do not go into documents: tell purchases apart as "purchase 1", "purchase 2".

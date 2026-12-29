@@ -1,90 +1,90 @@
-# Подписки: что меняется
+# Subscriptions: what changes
 
-Остальная инструкция — о разовых товарах. Подготовка, тестовые карты и проверка окна те же, а **уборка другая**: [выключить тариф мало](#уборка-после-подписок). Здесь только отличия. **Мы подписки не пробовали**, всё ниже — из [документации](https://developer.android.com/google/play/billing/test/subscriptions).
+The rest of the guide is about one-time products. Preparation, test cards and the window check are the same, but **the clean-up is different**: [turning the plan off is not enough](#clean-up-after-subscriptions). Only the differences are here. **We have not tried subscriptions**; everything below comes from the [documentation](https://developer.android.com/google/play/billing/test/subscriptions).
 
-## Чем подписка отличается
+## How a subscription differs
 
-| | Разовый товар | Подписка |
+| | One-time product | Subscription |
 |---|---|---|
-| Состояние на сервере | `purchases.productsv2` | [`purchases.subscriptionsv2.get`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2) |
-| Завершение | Consume или acknowledge | [`purchases.subscriptions.acknowledge`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptions/acknowledge); consume не бывает |
-| Что подтверждать | Каждую покупку | С автопродлением — [первую покупку и смену тарифа](https://developer.android.com/google/play/billing/lifecycle/subscriptions), продления не нужно. Предоплаченный тариф — первую покупку **и каждое пополнение** |
-| Право | До consume или навсегда | До `lineItems[].expiryTime`, и это время меняется |
-| Событий после покупки | Возврат | Продление, отмена, долг, пауза, смена тарифа, возврат |
-| Отказать и вернуть деньги | `orders.refund` с `revoke=true` | [`purchases.subscriptionsv2.revoke`](https://developer.android.com/google/play/billing/integrate#rejected-purchases) |
+| State on the server | `purchases.productsv2` | [`purchases.subscriptionsv2.get`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2) |
+| Finishing | Consume or acknowledge | [`purchases.subscriptions.acknowledge`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptions/acknowledge); there is no consume |
+| What to acknowledge | Every purchase | Auto-renewing: [the first purchase and a plan change](https://developer.android.com/google/play/billing/lifecycle/subscriptions), renewals need none. Prepaid: the first purchase **and every top-up** |
+| The right lasts | Until consume, or forever | Until `lineItems[].expiryTime`, and that time changes |
+| Events after the purchase | A refund | Renewal, cancellation, payment problem, pause, plan change, refund |
+| Refuse and return the money | `orders.refund` with `revoke=true` | [`purchases.subscriptionsv2.revoke`](https://developer.android.com/google/play/billing/integrate#rejected-purchases) |
 
-### Предоплаченный тариф
+### Prepaid plans
 
-Пополнение — это новая покупка с новым token; прежний лежит в `linkedPurchaseToken`. На подтверждение дают [три дня](https://developer.android.com/google/play/billing/lifecycle/subscriptions), а если тариф короче недели — половину его срока.
-Не подтвердили пополнение — Google отзовёт и его, **и остаток подписки**.
+A top-up is a new purchase with a new token; the previous one is in `linkedPurchaseToken`. You have [three days](https://developer.android.com/google/play/billing/lifecycle/subscriptions) to acknowledge it, or half the plan's length if the plan is shorter than a week.
+If you do not acknowledge a top-up, Google revokes it **and the rest of the subscription**.
 
-## Время идёт быстрее
+## Time runs faster
 
-У license tester подписка [продлевается не больше шести раз](https://developer.android.com/google/play/billing/test/subscriptions#renewals) и заканчивается сама.
+For a license tester a subscription [renews at most six times](https://developer.android.com/google/play/billing/test/subscriptions#renewals) and then ends by itself.
 
-| Настоящий период | В тесте | | Возможность | В тесте |
+| Real period | In a test | | Feature | In a test |
 |---|---|---|---|---|
-| 1 неделя, 1 месяц | 5 минут | | Free trial | 3 минуты |
-| 3 месяца | 10 минут | | Grace period | 5 минут |
-| 6 месяцев | 15 минут | | Account hold | 10 минут |
-| 1 год | 30 минут | | Пауза на 1, 2, 3 месяца | 5, 10, 15 минут |
+| 1 week, 1 month | 5 minutes | | Free trial | 3 minutes |
+| 3 months | 10 minutes | | Grace period | 5 minutes |
+| 6 months | 15 minutes | | Account hold | 10 minutes |
+| 1 year | 30 minutes | | Pause of 1, 2, 3 months | 5, 10, 15 minutes |
 
-**Осторожно со сроком acknowledge.** На той же странице Google в тексте сказано «3 минуты», а в таблице «5 минут». Рассчитывайте на три.
+**Careful with the acknowledge deadline.** On the same Google page the text says "3 minutes" and the table says "5 minutes". Plan for three.
 
-Ждать не обязательно: Play Billing Lab [переводит подписку](https://developer.android.com/google/play/billing/test/subscriptions#subscription-state-transition) в продление, grace period или account hold по нажатию. Сначала её нужно подтвердить.
+You do not have to wait: Play Billing Lab [moves the subscription](https://developer.android.com/google/play/billing/test/subscriptions#subscription-state-transition) to renewal, grace period or account hold at a tap. Acknowledge it first.
 
-## Состояния и право
+## States and the right to access
 
-В ответе у каждого имени приставка `SUBSCRIPTION_STATE_`. Смысл — [у Google](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2). Кроме состояния проверьте, что в `lineItems` **ваш** товар и его `expiryTime` не прошло.
+In the answer every name starts with `SUBSCRIPTION_STATE_`. The meanings are [at Google](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2). Besides the state, check that `lineItems` has **your** product and that its `expiryTime` has not passed.
 
-| `subscriptionState` | Давать доступ? |
+| `subscriptionState` | Give access? |
 |---|---|
-| `ACTIVE` | Да |
-| `IN_GRACE_PERIOD` | Да: оплата не прошла, но доступ сохраняют и просят обновить карту |
-| `CANCELED` | **Да, до `expiryTime`.** Отмена значит «не продлевать», а не «отобрать» |
-| `ON_HOLD`, `PAUSED` | Нет |
-| `EXPIRED` | Нет |
-| `PENDING` | По этой покупке ещё нет |
-| `PENDING_PURCHASE_CANCELED` | По этой покупке нет. Но если она меняла действующую подписку, [спросите прежнюю](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2) по `linkedPurchaseToken`: та могла остаться в силе |
+| `ACTIVE` | Yes |
+| `IN_GRACE_PERIOD` | Yes: the payment failed, but access stays while the person is asked to update the card |
+| `CANCELED` | **Yes, until `expiryTime`.** Cancelling means "do not renew", not "take away" |
+| `ON_HOLD`, `PAUSED` | No |
+| `EXPIRED` | No |
+| `PENDING` | Not yet for this purchase |
+| `PENDING_PURCHASE_CANCELED` | Not for this purchase. But if it was changing an active subscription, [ask about the previous one](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2) by `linkedPurchaseToken`: it may still be in force |
 
-**Не отбирайте доступ по одному token.** Сначала посмотрите, нет ли у человека другой действующей подписки или связанной с этой.
+**Do not take access away because of one token.** First check whether the person has another active subscription or one linked to this.
 
-## Случаи
+## Cases
 
-| # | Случай | Чего ждать |
+| # | Case | What to expect |
 |---|---|---|
-| S1 | Купить, дождаться продления | `expiryTime` сдвинулся; второй выдачи и второго acknowledge нет |
-| S2 | Дождаться конца после шести продлений | Доступ закрыт |
-| S3 | Отменить в Google Play | Доступ до конца периода, потом закрыт |
-| S4 | Отменить и вернуть до конца периода | Доступ не прерывался |
-| S5 | Продление с отказом карты: grace period, затем account hold | Сначала доступ и просьба обновить карту, потом закрыт |
-| S6 | Исправить карту во время account hold | Доступ вернулся |
-| S7 | Пауза и возобновление | Закрыт и открыт снова |
-| S8 | Free trial, затем первая оплата | Доступ всё время; второй раз пробный период не дают. Для повтора — [Play Billing Lab](https://developer.android.com/google/play/billing/test/subscriptions#trial-offers) |
-| S9 | Сменить тариф вверх и вниз | Старый token заменён: в новом есть [`linkedPurchaseToken`](https://developer.android.com/google/play/billing/security#verify). Доступ один, а не два |
-| S10 | Возврат с отзывом | Доступ закрыт сразу |
-| S11 | Изменить цену **только в Play Billing Lab**: Subscription settings → Manage → тестовая подписка → новая цена → [Apply](https://developer.android.com/google/play/billing/test/subscriptions#price-changes) | Новая цена со следующего продления и только у этого тестировщика. Не согласился, когда согласие нужно, — подписка отменена. **Цену в Play Console не трогать:** её увидят настоящие люди |
-| S12 | Предоплаченный тариф медленной картой. Нужна [поддержка в приложении](#отличия-клиентов) | Доступ только после оплаты |
-| S13 | Пополнить действующий предоплаченный тариф | Новый token подтверждён, срок прибавился к остатку |
-| S14 | Сменить тариф медленной картой, которая потом откажет | Смена отменена, прежняя подписка работает |
-| S15 | Купить снова после окончания из Google Play, а не из приложения | Новая покупка найдена и подтверждена |
+| S1 | Buy, wait for a renewal | `expiryTime` moved; there is no second grant and no second acknowledge |
+| S2 | Wait for the end after six renewals | Access is closed |
+| S3 | Cancel in Google Play | Access until the end of the period, then closed |
+| S4 | Cancel and restore before the end of the period | Access was never interrupted |
+| S5 | A renewal with a declined card: grace period, then account hold | First access and a request to update the card, then closed |
+| S6 | Fix the card during account hold | Access is back |
+| S7 | Pause and resume | Closed and open again |
+| S8 | Free trial, then the first payment | Access all along; no second free trial is given. To repeat it, use [Play Billing Lab](https://developer.android.com/google/play/billing/test/subscriptions#trial-offers) |
+| S9 | Change the plan up and down | The old token is replaced: the new one has [`linkedPurchaseToken`](https://developer.android.com/google/play/billing/security#verify). There is one access, not two |
+| S10 | Refund with revoke | Access is closed at once |
+| S11 | Change the price **only in Play Billing Lab**: Subscription settings → Manage → the test subscription → the new price → [Apply](https://developer.android.com/google/play/billing/test/subscriptions#price-changes) | The new price from the next renewal, for this tester only. If consent is needed and not given, the subscription is cancelled. **Do not touch the price in Play Console:** real people will see it |
+| S12 | A prepaid plan with a slow card. Needs [support in the app](#differences-between-clients) | Access only after the payment |
+| S13 | Top up an active prepaid plan | The new token is acknowledged, the time is added to what was left |
+| S14 | Change the plan with a slow card that later declines | The change is cancelled, the previous subscription works |
+| S15 | Buy again after the end from Google Play, not from the app | The new purchase is found and acknowledged |
 
-У тестировщика кнопки «возобновить» и «пауза» [включены всегда](https://developer.android.com/google/play/billing/test/subscriptions), даже если в консоли выключены. Как приложение ведёт себя без них, видно только обычному аккаунту.
+For a tester the "resubscribe" and "pause" buttons are [always on](https://developer.android.com/google/play/billing/test/subscriptions), even if they are off in the console. Only an ordinary account shows how the app behaves without them.
 
-## Отличия клиентов
+## Differences between clients
 
-- **Нативное:** тип товара `SUBS`; при оплате передают [offer token](https://developer.android.com/google/play/billing/integrate#launch); приостановленные подписки видны в списке, только если [попросить](https://developer.android.com/google/play/billing/integrate#process), и доступа не дают.
-- **TWA:** `sku` тот же, смена тарифа — через [`oldSku` и `purchaseToken`](https://developers.google.com/chromeos/app-development/publish/pwa-play-billing). **[Код]** Если у подписки несколько offers, текущая библиотека
-  [берёт первый](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PlayBillingWrapper.java): проверьте, что он тот.
-- **Ожидающая оплата предоплаченного тарифа** включается отдельно: [`enablePrepaidPlans()`](https://developer.android.com/reference/com/android/billingclient/api/PendingPurchasesParams.Builder). **[Код]** В TWA текущая библиотека
-  [включает только разовые товары](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PlayBillingWrapper.java): без своей доработки оболочки S12 там не проверить.
-- **Обоим:** дайте человеку заметный путь к отмене подписки.
+- **Native:** the product type is `SUBS`; the payment takes an [offer token](https://developer.android.com/google/play/billing/integrate#launch); suspended subscriptions appear in the list only if you [ask for them](https://developer.android.com/google/play/billing/integrate#process), and give no access.
+- **TWA:** the same `sku`; a plan change goes through [`oldSku` and `purchaseToken`](https://developers.google.com/chromeos/app-development/publish/pwa-play-billing). **[Code]** If a subscription has several offers, the current library
+  [takes the first](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PlayBillingWrapper.java): check that it is the right one.
+- **Pending payment for a prepaid plan** is enabled separately: [`enablePrepaidPlans()`](https://developer.android.com/reference/com/android/billingclient/api/PendingPurchasesParams.Builder). **[Code]** In a TWA the current library
+  [enables only one-time products](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PlayBillingWrapper.java): S12 cannot be tested there without changing the shell yourself.
+- **Both:** give the person a visible way to cancel the subscription.
 
-## Уборка после подписок
+## Clean up after subscriptions
 
-Выключенный base plan закрывает только новые покупки. Купленные подписки [продлеваются, пока их не отменят](https://support.google.com/googleplay/android-developer/answer/140504?hl=en).
+Turning a base plan off only stops new purchases. Subscriptions already bought [keep renewing until they are cancelled](https://support.google.com/googleplay/android-developer/answer/140504?hl=en).
 
-- [ ] Выключены все offers и base plans, которые включали для пробы; страница перезагружена.
-- [ ] Каждая тестовая подписка отменена в Google Play или отозвана с сервера.
-- [ ] Каждая проверена запросом `purchases.subscriptionsv2.get`: `CANCELED` или `EXPIRED`. «Сама закончится» — не проверка.
-- [ ] В заказах нет чужих подписок. Если есть, решает владелец: человек будет платить и дальше.
+- [ ] All offers and base plans turned on for the trial are off; the page has been reloaded.
+- [ ] Every test subscription is cancelled in Google Play or revoked from the server.
+- [ ] Each one is checked with `purchases.subscriptionsv2.get`: `CANCELED` or `EXPIRED`. "It will end by itself" is not a check.
+- [ ] There are no subscriptions by outsiders in the orders. If there are, the owner decides: that person will keep paying.

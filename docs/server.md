@@ -1,72 +1,74 @@
-# Сервер
+# The server
 
-Одинаков для нативного приложения и web. Правила здесь — для разового товара; что меняется у подписки, сказано в [subscriptions.md](subscriptions.md).
+It is the same for a native app and the web. The rules here are for a one-time product; [subscriptions.md](subscriptions.md) says what changes for a subscription.
 
-## Что обязан сервер
+## What the server must do
+
+![The server records the token, asks Google for the state, and grants only a PURCHASED one, once](images/server-flow.svg)
 
 ```text
-получил token
-  → записать его как «получен». Это ещё не владелец и не выдача
-  → спросить у Google состояние
-      PENDING    → не выдавать, не acknowledge, не consume; спросить позже
-      CANCELLED  → не выдавать; если уже выдано — отозвать один раз
-      PURCHASED  → товар наш? покупатель тот?          нет → не выдавать, разобраться
-                 → уже выдано по этому token?          да  → ответить «уже выдано», проверить последний шаг
-                 → уже consumed, а выдачи у нас нет?   да  → не выдавать, на ручную сверку
-                 → одна транзакция: перевести token «получен» → «выдан»;
-                   перевелась ровно одна запись — начислить, ни одной — не начислять
-                 → consume, а для вечного товара acknowledge
-                 → ошибка? снова спросить состояние у Google, и если шаг не сделан — повторить с паузой
+got a token
+  → record it as "received". That is neither an owner nor a grant yet
+  → ask Google for the state
+      PENDING    → no grant, no acknowledge, no consume; ask later
+      CANCELLED  → no grant; if already granted, revoke once
+      PURCHASED  → our product? the right buyer?         no  → no grant, investigate
+                 → already granted for this token?        yes → answer "already granted", check the last step
+                 → already consumed, but no grant here?   yes → no grant, reconcile by hand
+                 → one transaction: move the token from "received" to "granted";
+                   exactly one row moved: credit the product; none: do not
+                 → consume, or acknowledge for a permanent product
+                 → an error? ask Google for the state again, and if the step is not done, retry after a pause
 ```
 
-- **Проверить, а потом выдать — мало.** Телефон и RTDN приходят одновременно, и оба успевают прочитать «ещё не выдано». Решает условный переход внутри транзакции:
-  `UPDATE … SET state = 'granted' WHERE token = ? AND state = 'received'`, начисление только если изменилась одна строка. Отзыв ставит `revoked`, и из него
-  в `granted` пути нет: запоздалая выдача ничего не начислит.
-- **Consume мог пройти, а ответ потеряться.** Поэтому перед повтором спрашивают состояние (`consumptionState`, `acknowledgementState`), а не бьют вслепую.
-  Временную ошибку повторяют с растущей паузой, постоянную показывают человеку. Очередь незаконченного хранится в базе, а не в памяти.
-- **Кто покупатель, Google сам не скажет.** Настоящий token другого человека он подтвердит так же охотно, как ваш. Передавайте в оплату
-  [`obfuscatedAccountId`](https://developer.android.com/google/play/billing/security#verify): не почту и не открытый id, а необратимое значение. Сервер получит его вместе с покупкой и сверит.
-  Не передали при оплате — [в ответе его не будет](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
-- **Token — ключ от повторов.** Он [уникален во всём мире](https://developer.android.com/google/play/billing/security#verify). Google прямо просит не искать повторы по `orderId`:
-  он есть не у каждой покупки.
-- **Состояние — только от Google**: `purchaseStateContext.purchaseState` в [`ProductPurchaseV2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
-  Там же `testPurchaseContext` — признак тестовой покупки. Решите заранее, что production с ней делает.
-- **Осторожно со старым методом.** В [`purchases.products`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products) число `0` значит «оплачено», `2` — «ждёт».
-  Проверка вида `if (purchaseState)` поймёт всё наоборот.
-- **Три дня.** Покупку без acknowledge Google [возвращает и отзывает](https://developer.android.com/google/play/billing/integrate#process). Consume тоже считается за acknowledge.
-  Для отложенной оплаты срок [идёт с перехода в `PURCHASED`](https://developer.android.com/google/play/billing/integrate#pending). У license tester вместо трёх дней
-  [три минуты](https://developer.android.com/google/play/billing/test/one-time).
-  **[Наблюдение]** Заказ с медленной картой стал в консоли оплаченным чуть больше чем через минуту. Его никто не подтвердил, и при следующем взгляде, меньше чем
-  через шесть минут, он был уже возвращён, хотя возврат никто не нажимал. Это согласуется с тремя минутами, но точный момент не измеряли.
-  Вывод: выдал — сразу consume или acknowledge.
-- **Телефон может пропасть.** Источников два: сам клиент при каждом старте и [уведомления RTDN](https://developer.android.com/google/play/billing/lifecycle/one-time) на сервер. Для разовых товаров
-  RTDN включают отдельно. Уведомление — повод спросить Google, а не доказательство. Для тестовых покупок
-  [можно завести отдельный topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
-- **Возвраты узнают сами**: через RTDN и [Voided Purchases API](https://developers.google.com/android-publisher/voided-purchases). Он показывает последние 30 дней и только
-  возвраты с отзывом права. Возврат может обогнать выдачу: неизвестный token надо запомнить, чтобы запоздалая выдача его увидела.
-- **Отказать в оплаченной покупке** — значит [вернуть деньги самому](https://developer.android.com/google/play/billing/integrate#rejected-purchases) через `orders.refund` с `revoke=true`, а не ждать трёх дней.
-- **Несколько штук в одной покупке.** Проще не включать multi-quantity: тогда `quantity` всегда 1. Если включили, «отозвано» — это число, а не флаг: из трёх штук могут вернуть одну,
-  потом [ещё одну](https://developer.android.com/google/play/billing/rtdn-reference). Храните, сколько выдано и сколько отозвано, и сверяйте с `refundableQuantity`. Voided Purchases API покажет такие возвраты
-  только с [`includeQuantityBasedPartialRefund=true`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases/list).
-- **Token — секрет.** Не пишите его в лог целиком.
+- **Checking and then granting is not enough.** The phone and RTDN arrive at the same time, and both manage to read "not granted yet". A conditional transition inside the transaction settles it:
+  `UPDATE … SET state = 'granted' WHERE token = ? AND state = 'received'`, and credit the product only if one row changed. A revoke sets `revoked`, and there is no way
+  from it to `granted`: a late grant will credit nothing.
+- **A consume may have gone through while the answer got lost.** So before a retry, ask for the state (`consumptionState`, `acknowledgementState`) instead of repeating blindly.
+  Retry a temporary error with a growing delay; show a permanent one to a person. The queue of unfinished work lives in the database, not in memory.
+- **Google will not tell you who the buyer is.** It confirms another person's real token as readily as yours. Pass
+  [`obfuscatedAccountId`](https://developer.android.com/google/play/billing/security#verify) with the payment: not an email address or an open id, but an irreversible value. The server gets it back with the purchase and compares.
+  If it was not passed with the payment, [it will not be in the answer](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
+- **The token is the key against repeats.** It is [globally unique](https://developer.android.com/google/play/billing/security#verify). Google explicitly asks you not to look for duplicates by `orderId`:
+  not every purchase has one.
+- **The state comes only from Google**: `purchaseStateContext.purchaseState` in [`ProductPurchaseV2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
+  The same answer has `testPurchaseContext`, the mark of a test purchase. Decide in advance what production does with it.
+- **Careful with the old method.** In [`purchases.products`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products) the number `0` means "paid" and `2` means "pending".
+  A check like `if (purchaseState)` gets it exactly backwards.
+- **Three days.** Google [refunds and revokes](https://developer.android.com/google/play/billing/integrate#process) a purchase that is not acknowledged. Consume counts as acknowledge.
+  For a delayed payment the clock [starts at the move to `PURCHASED`](https://developer.android.com/google/play/billing/integrate#pending). For a license tester it is
+  [three minutes](https://developer.android.com/google/play/billing/test/one-time) instead of three days.
+  **[Observed]** An order with a slow card became paid in the console a little over a minute after the purchase. Nobody acknowledged it, and at the next look, less than
+  six minutes later, it was already refunded, although nobody had pressed refund. That fits three minutes, but the exact moment was not measured.
+  The lesson: once granted, consume or acknowledge right away.
+- **The phone may disappear.** There are two sources: the client itself on every start, and [RTDN](https://developer.android.com/google/play/billing/lifecycle/one-time) to the server. For one-time products
+  RTDN are enabled separately. A notification is a reason to ask Google, not a proof. Test purchases
+  [can have a separate topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
+- **Find out about refunds yourself**: through RTDN and the [Voided Purchases API](https://developers.google.com/android-publisher/voided-purchases). It shows the last 30 days and only
+  refunds with revoke. A refund can overtake a grant: remember an unknown token, so that a late grant sees it.
+- **To refuse a paid purchase** means to [return the money yourself](https://developer.android.com/google/play/billing/integrate#rejected-purchases) through `orders.refund` with `revoke=true`, not to wait three days.
+- **Several items in one purchase.** It is simpler not to enable multi-quantity: then `quantity` is always 1. If you do enable it, "revoked" is a number, not a flag: out of three items one may be refunded,
+  and later [another](https://developer.android.com/google/play/billing/rtdn-reference). Store how many were granted and how many revoked, and compare with `refundableQuantity`. The Voided Purchases API shows such refunds
+  only with [`includeQuantityBasedPartialRefund=true`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases/list).
+- **The token is a secret.** Do not write it to logs in full.
 
-## Доступ к Google
+## Access to Google
 
-- [ ] В Google Cloud включён Google Play Developer API, создан service account, в Play Console ему [даны права](https://developer.android.com/google/play/billing/getting-ready#dev-api) — только на это приложение: [View financial data, orders, and cancellation survey responses и Manage orders and subscriptions](https://developers.google.com/android-publisher/getting_started).
-- [ ] Ключ хранится как секрет, а не в репозитории и не в приложении.
-- [ ] **До включения товара** проверено то, что можно без покупки: service account получает access token, запрос с выдуманным purchase token отвечает ошибкой про token, а не про права,
-  пробное RTDN дошло, подставные ответы обработаны.
-- [ ] **На первой тестовой покупке** проверен запрос с настоящим token. Раньше его взять негде. Не прошёл — выключить товар и разбираться.
+- [ ] The Google Play Developer API is enabled in Google Cloud, a service account is created, and Play Console [gives it permissions](https://developer.android.com/google/play/billing/getting-ready#dev-api) for this app only: [View financial data, orders, and cancellation survey responses, and Manage orders and subscriptions](https://developers.google.com/android-publisher/getting_started).
+- [ ] The key is stored as a secret, not in the repository and not in the app.
+- [ ] **Before the product is turned on**, everything that works without a purchase is checked: the service account gets an access token, a request with a made-up purchase token fails because of the token and not because of permissions,
+  a test RTDN arrived, fake answers are handled.
+- [ ] **On the first test purchase**, a request with a real token is checked. There is no earlier source of one. If it fails, turn the product off and investigate.
 
-| Что нужно | Метод |
+| What you need | Method |
 |---|---|
-| Узнать состояние покупки | [`purchases.productsv2.getproductpurchasev2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2) |
-| Погасить consumable | [`purchases.products.consume`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/consume) |
-| Подтвердить вечный товар | [`purchases.products.acknowledge`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge) |
-| Вернуть деньги и отозвать право | [`orders.refund`](https://developers.google.com/android-publisher/api-ref/rest/v3/orders/refund) с `revoke=true` |
-| Найти отозванные покупки | [`purchases.voidedpurchases.list`](https://developers.google.com/android-publisher/voided-purchases) |
+| The state of a purchase | [`purchases.productsv2.getproductpurchasev2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2) |
+| Consume a consumable | [`purchases.products.consume`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/consume) |
+| Acknowledge a permanent product | [`purchases.products.acknowledge`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/acknowledge) |
+| Return the money and revoke the right | [`orders.refund`](https://developers.google.com/android-publisher/api-ref/rest/v3/orders/refund) with `revoke=true` |
+| Find revoked purchases | [`purchases.voidedpurchases.list`](https://developers.google.com/android-publisher/voided-purchases) |
 
-Посмотреть состояние руками, когда ответы расходятся:
+To look at the state by hand when the answers disagree:
 
 ```sh
 python3 - <<'EOF'
@@ -85,58 +87,58 @@ for item in answer.get("productLineItem", []):
 EOF
 ```
 
-Оба token вводят скрыто. Не подставляйте их в команду `curl`: аргументы процесса [видны в `ps`](https://curl.se/docs/faq.html). Полный ответ не печатается нарочно, в нём номер заказа.
+Both tokens are typed without being shown. Do not put them into a `curl` command: process arguments [are visible in `ps`](https://curl.se/docs/faq.html). The full answer is not printed on purpose: it contains the order number.
 
-| Поле ответа | О чём говорит |
+| Field in the answer | What it tells you |
 |---|---|
 | `purchaseStateContext.purchaseState` | `PENDING`, `PURCHASED`, `CANCELLED` |
-| `testPurchaseContext` | Есть только у тестовой покупки |
-| `acknowledgementState` | Подтверждена ли |
-| `productLineItem[].productOfferDetails.consumptionState` | Погашена ли |
-| `productLineItem[].productId` | Что куплено |
-| `productLineItem[].productOfferDetails.quantity`, `refundableQuantity` | Сколько куплено и сколько ещё не возвращено |
-| `obfuscatedExternalAccountId` | Кому, если передали при оплате |
-| `purchaseCompletionTime` | Когда оплачена; у ожидающей его нет |
+| `testPurchaseContext` | Present only for a test purchase |
+| `acknowledgementState` | Whether it is acknowledged |
+| `productLineItem[].productOfferDetails.consumptionState` | Whether it is consumed |
+| `productLineItem[].productId` | What was bought |
+| `productLineItem[].productOfferDetails.quantity`, `refundableQuantity` | How many were bought and how many are not refunded yet |
+| `obfuscatedExternalAccountId` | For whom, if you passed it with the payment |
+| `purchaseCompletionTime` | When it was paid; a pending one has none |
 
-## Уведомления RTDN
+## RTDN notifications
 
-Настраиваются [один раз на приложение](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn): topic в Pub/Sub, право публикации для Google Play, адрес topic в консоли (Monetize with Play → Monetization setup).
+Real-time developer notifications (RTDN) are set up [once per app](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn): a Pub/Sub topic, the publish right for Google Play, the topic address in the console (Monetize with Play → Monetization setup).
 
-- [ ] Выбрано **Subscriptions, voided purchases, and all one-time products**. С другим вариантом о разовых покупках [не сообщат](https://developer.android.com/google/play/billing/getting-ready#enable-rtdn).
-- [ ] Для тестовых покупок указан [отдельный topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
-- [ ] **Send test notification** нажат, сообщение дошло до вашего кода, а не только до Pub/Sub.
-- [ ] Endpoint проверяет, что сообщение от вашей подписки Pub/Sub, и не верит его содержанию: берёт token и спрашивает Google.
-- [ ] Повтор того же `messageId` [ничего не меняет](https://developer.android.com/google/play/billing/lifecycle).
-- [ ] Ошибка обработки не теряет сообщение: ответ об успехе отправлен после записи в базу.
+- [ ] **Subscriptions, voided purchases, and all one-time products** is selected. With the other option you [will not be told](https://developer.android.com/google/play/billing/getting-ready#enable-rtdn) about one-time purchases.
+- [ ] Test purchases have a [separate topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
+- [ ] **Send test notification** was pressed, and the message reached your code, not only Pub/Sub.
+- [ ] The endpoint checks that the message comes from your Pub/Sub subscription and does not trust its content: it takes the token and asks Google.
+- [ ] A repeat of the same `messageId` [changes nothing](https://developer.android.com/google/play/billing/lifecycle).
+- [ ] A processing error does not lose the message: success is reported after the write to the database.
 
-| Уведомление | Когда | Что сделать |
+| Notification | When | What to do |
 |---|---|---|
-| `ONE_TIME_PRODUCT_PURCHASED` | [Оплачено](https://developer.android.com/google/play/billing/lifecycle/one-time), в том числе после ожидания | Спросить Google, выдать |
-| `ONE_TIME_PRODUCT_CANCELED` | Ожидание не закончилось оплатой либо покупку отозвали | Спросить Google; если выдано — отозвать |
-| `voidedPurchaseNotification` | [Возврат с отзывом, chargeback](https://developer.android.com/google/play/billing/rtdn-reference) | Отозвать один раз. При `refundType` = 2 вернули часть штук: отозвать столько же, и такое уведомление может прийти снова |
-| `pendingRefundReviewNotification` | Человек оспорил платёж | [Ответить за 24 часа](https://developer.android.com/google/play/billing/rtdn-reference), право пока не трогать |
-| `testNotification` | Нажали кнопку проверки | Записать, что дошло |
+| `ONE_TIME_PRODUCT_PURCHASED` | [Paid](https://developer.android.com/google/play/billing/lifecycle/one-time), also after a wait | Ask Google, grant |
+| `ONE_TIME_PRODUCT_CANCELED` | The wait did not end in a payment, or the purchase was revoked | Ask Google; if granted, revoke |
+| `voidedPurchaseNotification` | [Refund with revoke, chargeback](https://developer.android.com/google/play/billing/rtdn-reference) | Revoke once. With `refundType` = 2 some of the items were refunded: revoke that many, and such a notification can come again |
+| `pendingRefundReviewNotification` | The person disputed the payment | [Answer within 24 hours](https://developer.android.com/google/play/billing/rtdn-reference), leave the right alone for now |
+| `testNotification` | The test button was pressed | Record that it arrived |
 
-## Автотесты сервера
+## Automated server tests
 
-Google заменяем подставным ответом. Настоящая карта для этого не нужна.
+Replace Google with a fake answer. No real card is needed for this.
 
-- [ ] `PENDING` → не выдано, consume не вызван; затем `PURCHASED` → выдано.
-- [ ] `PENDING`, затем `CANCELLED` → не выдано ни разу.
-- [ ] Два одновременных запроса с одним token → одно начисление. Проверять на настоящей базе, а не на подставной.
-- [ ] Отзыв пришёл раньше выдачи → выдачи нет.
-- [ ] Consume прошёл, ответ потерялся → повтор ничего не испортил.
-- [ ] Google ответил ошибкой или не ответил → не выдано, задача осталась в очереди.
-- [ ] Чужой `obfuscatedExternalAccountId`, другой товар, другое приложение → отказ.
-- [ ] Уже погашенная покупка, которой нет в базе → на ручную сверку.
-- [ ] `quantity` больше единицы → выдано столько же или честный отказ.
-- [ ] Из трёх штук вернули одну, потом ещё одну → отозвано две; повтор уведомления ничего не меняет.
-- [ ] Тестовая покупка в production → то, что вы решили заранее.
-- [ ] Token не появился ни в одном логе.
+- [ ] `PENDING` → no grant, no consume; then `PURCHASED` → granted.
+- [ ] `PENDING`, then `CANCELLED` → never granted.
+- [ ] Two simultaneous requests with one token → one credit. Test against a real database, not a fake one.
+- [ ] A revoke arrives before the grant → no grant.
+- [ ] Consume went through, the answer got lost → the retry broke nothing.
+- [ ] Google answered with an error or not at all → no grant, the task stays in the queue.
+- [ ] Someone else's `obfuscatedExternalAccountId`, another product, another app → refused.
+- [ ] A purchase already consumed but missing from the database → reconciled by hand.
+- [ ] `quantity` above one → that many granted, or an honest refusal.
+- [ ] Of three items one was refunded, then another → two revoked; a repeated notification changes nothing.
+- [ ] A test purchase in production → whatever you decided in advance.
+- [ ] The token appears in no log.
 
-## За чем следить после запуска
+## What to watch after launch
 
-- оплачено, но не выдано дольше нескольких минут;
-- выдано, но не подтверждено: через три дня Google вернёт деньги;
-- доля возвратов и отмен. Рост отмен Google связывает с [выдачей товара в `PENDING`](https://developer.android.com/google/play/billing/security#verify);
-- RTDN молчат, хотя покупки идут.
+- paid but not granted for longer than a few minutes;
+- granted but not acknowledged: in three days Google returns the money;
+- the share of refunds and cancellations. Google links a rise in cancellations to [granting in `PENDING`](https://developer.android.com/google/play/billing/security#verify);
+- RTDN are silent while purchases are happening.

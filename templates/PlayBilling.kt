@@ -16,29 +16,29 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 
-/** Интерфейс, который в автотестах и debug-сборке заменяют подставным. Все вызовы и ответы — в главном потоке. */
+/** Replace this interface with a fake in automated tests and debug builds. All calls and answers are on the main thread. */
 interface Store {
-    /** false значит «не удалось спросить», а не «покупок нет». Сами покупки приходят в [Events]. */
+    /** false means "could not ask", not "no purchases". The purchases themselves arrive in [Events]. */
     fun refresh(onDone: (Boolean) -> Unit = {})
 
-    /** Звать при каждом открытии экрана продажи. null — цены нет, кнопку «Купить» не показывать. */
+    /** Call every time the sales screen opens. null means there is no price: do not show the Buy button. */
     fun loadPrice(onPrice: (String?) -> Unit)
 
-    /** true значит «окно открылось», а не «куплено»: итог придёт в [Events]. */
+    /** true means "the window opened", not "bought": the outcome arrives in [Events]. */
     fun buy(activity: Activity, obfuscatedAccountId: String): Boolean
 
     interface Events {
-        /** Может прийти несколько раз, в том числе без нажатия на «Купить». Отправить token серверу. */
+        /** Can arrive several times, also without a tap on Buy. Send the token to the server. */
         fun onPurchase(token: String, isPending: Boolean)
 
-        /** [detail] уточняет причину отказа, но приходит не всегда. */
+        /** [detail] narrows down the reason, but does not always come. */
         fun onNotCompleted(responseCode: Int, detail: Int)
     }
 }
 
 /**
- * Каркас для разового товара с одной purchase option. Выдача, consume и acknowledge — на сервере.
- * Один экземпляр на приложение: создать в Application, refresh() звать при старте и в каждом onResume.
+ * A skeleton for a one-time product with one purchase option. The server grants, consumes and acknowledges.
+ * One instance per app: create it in Application, call refresh() on start and in every onResume.
  */
 class PlayBilling(context: Context, private val productId: String, private val events: Store.Events) : Store {
     private enum class Connection { NONE, CONNECTING, READY }
@@ -78,7 +78,7 @@ class PlayBilling(context: Context, private val productId: String, private val e
             client.queryProductDetailsAsync(params) { result, found ->
                 main.post {
                     val ok = result.responseCode == BillingResponseCode.OK
-                    // Нет цены — нет и товара: buy() без показанной цены не сработает.
+                    // No price means no product: buy() does nothing unless a price was shown.
                     product = found.productDetailsList.firstOrNull { ok && it.oneTimePurchaseOfferDetails != null }
                     onPrice(product?.oneTimePurchaseOfferDetails?.formattedPrice)
                 }
@@ -96,7 +96,7 @@ class PlayBilling(context: Context, private val productId: String, private val e
         return client.launchBillingFlow(activity, params).responseCode == BillingResponseCode.OK
     }
 
-    /** Подключается один раз; запросы, пришедшие раньше, ждут. После неудачи следующий запрос пробует снова. */
+    /** Connects once; earlier requests wait. After a failure the next request tries again. */
     private fun whenConnected(action: (Boolean) -> Unit) {
         if (connection == Connection.READY) return action(true)
         waiting += action
@@ -113,7 +113,7 @@ class PlayBilling(context: Context, private val productId: String, private val e
                 }
             }
 
-            // Готовое соединение библиотека восстанавливает сама. Оборвалось до готовности — отпустить ждущих.
+            // The library restores a ready connection by itself. If it broke before that, release those who wait.
             override fun onBillingServiceDisconnected() {
                 main.post {
                     if (connection != Connection.CONNECTING) return@post

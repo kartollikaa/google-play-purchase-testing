@@ -1,42 +1,42 @@
-# Покупки в Trusted Web Activity
+# Purchases in a Trusted Web Activity
 
-Trusted Web Activity (TWA) — это ваш сайт, который Chrome показывает внутри Android-приложения. Покупку ведут
-[два web API](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing):
+A Trusted Web Activity (TWA) is your website, shown by Chrome inside an Android app. Two
+[web APIs](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing) handle the purchase:
 
-- **Digital Goods API** — цены и список покупок: `getDetails`, `listPurchases`, `consume`;
-- **Payment Request API** с методом `https://play.google.com/billing` — сама оплата.
+- **Digital Goods API**: prices and the purchase list (`getDetails`, `listPurchases`, `consume`);
+- **Payment Request API** with the method `https://play.google.com/billing`: the payment itself.
 
-Если у вас нативное приложение, вам нужен [native.md](native.md). Разница между ними — в [сравнении](platforms.md).
+If your app is native, you need [native.md](native.md). The difference between them is in the [comparison](platforms.md).
 
-## Это два разных пути, и ломаются они порознь
+## These are two separate paths, and they break separately
 
-**[Наблюдение]** `getDigitalGoodsService()` вернул объект, `canMakePayment()` ответил `true`, окно оплаты работало, а `getDetails` и `listPurchases` падали с
+**[Observed]** `getDigitalGoodsService()` returned an object, `canMakePayment()` answered `true`, the payment window worked, and yet `getDetails` and `listPurchases` failed with
 `OperationError: clientAppUnavailable`.
 
-**[Код]** Так и должно быть. `getDigitalGoodsService()` проверяет, что страница открыта в TWA и просит Google Play, но
-[магазин при этом не спрашивает](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsFactoryImpl.java).
-Цены и список идут через TWA service приложения, а оплата — через отдельную activity.
+**[Code]** That is by design. `getDigitalGoodsService()` checks that the page is open in a TWA and asks for Google Play, but
+[does not contact the store](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsFactoryImpl.java).
+Prices and the list go through the app's TWA service, while the payment goes through a separate activity.
 
-Поэтому готовность проверяют настоящими запросами:
+So check readiness with real requests:
 
-1. до включения товара — `listPurchases()` ответил без ошибки, пусть и пустым списком;
-2. сразу после включения, до первой оплаты — `getDetails(['credits_pack'])` вернул товар с ценой.
+1. before turning the product on: `listPurchases()` answered without an error, even if with an empty list;
+2. right after turning it on, before the first payment: `getDetails(['credits_pack'])` returned the product with a price.
 
-Без этого не платите и товар включённым не оставляйте: незаконченную покупку будет нечем восстановить на клиенте.
+Without both, do not pay and do not leave the product on: the client would have no way to recover an unfinished purchase.
 
-## `clientAppUnavailable`: как Chrome ищет приложение
+## `clientAppUnavailable`: how Chrome looks for the app
 
-**[Код]** Когда готового соединения с приложением нет, Chrome проходит [три шага](https://github.com/androidx/androidx/blob/androidx-main/browser/browser/src/main/java/androidx/browser/trusted/TrustedWebActivityServiceConnectionPool.java):
+**[Code]** When there is no ready connection to the app, Chrome goes through [three steps](https://github.com/androidx/androidx/blob/androidx-main/browser/browser/src/main/java/androidx/browser/trusted/TrustedWebActivityServiceConnectionPool.java):
 
-1. берёт приложения, которые уже подтверждены для этого origin;
-2. ищет среди них то, у которого есть activity для `VIEW` с адресом страницы;
-3. ищет в нём service с action `android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE`.
+1. it takes the apps already verified for this origin;
+2. among them it looks for one with an activity for `VIEW` with the page's address;
+3. in that app it looks for a service with the action `android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE`.
 
-Не вышло на любом шаге или сорвалось само [подключение к service](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/TrustedWebActivityClient.java) — страница видит одну и ту же ошибку.
+If any step fails, or the [connection to the service](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/TrustedWebActivityClient.java) itself breaks, the page sees the same error.
 
-**[Наблюдение]** Причиной был шаг 2: intent filter приложения покрывал один путь сайта, а не весь сайт. В текущем коде Chrome подставляет
-[полный адрес открытой страницы](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsImpl.java),
-так что при узком filter часть страниц может работать, а часть нет **[Предположение]**. Надёжнее filter на весь host:
+**[Observed]** Step 2 was the cause: the app's intent filter covered one path of the site, not the whole site. The current Chrome code passes
+[the full address of the open page](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsImpl.java),
+so with a narrow filter some pages may work and others may not **[Assumed]**. A filter for the whole host is more reliable:
 
 ```xml
 <intent-filter android:autoVerify="true">
@@ -47,91 +47,95 @@ Trusted Web Activity (TWA) — это ваш сайт, который Chrome п�
 </intent-filter>
 ```
 
-Цена решения: приложение начнёт открывать все ссылки сайта. Если это нежелательно, решайте вместе с владельцем продукта. Полный рабочий пример manifest —
-[демо Android Browser Helper](https://github.com/GoogleChrome/android-browser-helper/blob/main/demos/twa-play-billing/src/main/AndroidManifest.xml).
+The price of this fix: the app will start opening every link to the site. If you do not want that, decide together with the product owner. For a complete working manifest, see the
+[Android Browser Helper demo](https://github.com/GoogleChrome/android-browser-helper/blob/main/demos/twa-play-billing/src/main/AndroidManifest.xml).
 
-### Проверка по порядку
+### Check in this order
 
-- [ ] **Лог Chrome.** Повторите ошибку и читайте его первым: страница причины не знает.
+- [ ] **The Chrome log.** Repeat the error and read the log first: the page does not know the reason.
 
   ```sh
   adb logcat -v time | grep -iE 'DigitalGoods|TWAClient|TWAConnectionPool|TrustedWebActivity|OriginVerifier|digital_asset_links'
   ```
 
-  | В логе | С чего начать |
+  | In the log | Where to start |
   |---|---|
-  | `No TWA candidates for … have been registered` | Ни одно подтверждённое приложение не открывает этот адрес: intent filter, затем `assetlinks.json` и подпись |
-  | `Could not find TWAService for …` | Service в manifest собранного приложения |
-  | Нет ни того ни другого, только `Unable to execute …` | Origin не подтверждён (`assetlinks.json`) или к service не удалось подключиться |
+  | `No TWA candidates for … have been registered` | No verified app opens this address: the intent filter, then `assetlinks.json` and the signature |
+  | `Could not find TWAService for …` | The service in the manifest of the built app |
+  | Neither of these, only `Unable to execute …` | The origin is not verified (`assetlinks.json`), or the connection to the service failed |
 
-  Тексты взяты из кода **[Код]** и могут измениться. Строка сужает поиск, но причину доказывает только [исправление](#доказать-причину).
-- [ ] **`https://example.com/.well-known/assetlinks.json`** содержит отпечаток сертификата, которым подписана **установленная** сборка. С Play App Signing это
-  [не ваш локальный ключ](https://developer.android.com/training/app-links/configure-assetlinks), а App signing key из консоли. Если консоль показывает несколько отпечатков, внесите все.
-  Файл отдаётся без перенаправления.
-- [ ] **Нет адресной строки** на той самой странице, которая продаёт. Если она видна, [связь с приложением не подтверждена](https://developer.chrome.com/docs/android/trusted-web-activity/integration-guide).
-  Следите за `www.example.com` и `example.com`: это разные origin.
-- [ ] **Service и activity** из библиотеки есть в собранном приложении, а не только в исходном manifest.
-- [ ] После правки приложение переустановлено из Google Play. Помните, что Chrome мог запомнить старую проверку.
+  The texts come from the code **[Code]** and may change. A line narrows the search, but only a [fix](#prove-the-cause) proves the cause.
+- [ ] **`https://example.com/.well-known/assetlinks.json`** contains the fingerprint of the certificate that signed the **installed** build. With Play App Signing this is
+  [not your local key](https://developer.android.com/training/app-links/configure-assetlinks) but the App signing key from the console. If the console shows several fingerprints, add them all.
+  The file is served without a redirect.
+- [ ] **There is no address bar** on the very page that sells. If you can see one, [the link with the app is not verified](https://developer.chrome.com/docs/android/trusted-web-activity/integration-guide).
+  Watch out for `www.example.com` and `example.com`: these are different origins.
+- [ ] **The service and the activity** from the library are in the built app, not only in the source manifest.
+- [ ] After a fix, the app has been reinstalled from Google Play. Remember that Chrome may have cached the old verification.
 
-Похожие жалобы с другими причинами есть в Android Browser Helper: [#431](https://github.com/GoogleChrome/android-browser-helper/issues/431),
-[#631](https://github.com/GoogleChrome/android-browser-helper/issues/631). Одно сообщение об ошибке — не один диагноз.
+Android Browser Helper has similar reports with other causes: [#431](https://github.com/GoogleChrome/android-browser-helper/issues/431),
+[#631](https://github.com/GoogleChrome/android-browser-helper/issues/631). One error message does not mean one diagnosis.
 
-### Доказать причину
+### Prove the cause
 
-**[Наблюдение]** Первая догадка была другой: мешает тот же сайт, установленный из браузера отдельным приложением. Его удалили — ошибка осталась, догадка неверна. Настоящую
-причину назвал лог.
+**[Observed]** The first guess was different: that the same site, installed from the browser as a separate app, was in the way. It was removed, the error stayed, so the guess was wrong. The log
+named the real cause.
 
-Порядок такой: предположение → одно изменение → ошибка ушла → по возможности вернуть как было и увидеть её снова. До этого в журнале стоит «предполагаем», а не «причина».
+The order is: an assumption → one change → the error is gone → if possible, put it back and see the error again. Until then the log says "we assume", not "the cause".
 
-## Случаи только для TWA
+## TWA-only cases
 
-В дополнение к [общей таблице](cases.md#таблица). Всё это — ожидания, кроме T1.
+In addition to the [common table](cases.md#the-table). All of these are expectations, except T1.
 
-| # | Случай | Чего ждать |
+| # | Case | What to expect |
 |---|---|---|
-| T1 | Оплата работает, а цена или список покупок — нет | Страница не продаёт. **[Наблюдение]** Так бывает, см. выше |
-| T2 | Открыть ту же страницу в обычном Chrome | `getDigitalGoodsService()` [отказал](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing); показан другой путь, а не пустой экран |
-| T3 | Открыть продающую страницу по каждому из её адресов: с главной, по ссылке из письма, после входа | Цена читается везде: Chrome ищет приложение по адресу страницы |
-| T4 | Перезагрузить страницу или уйти с неё, пока открыто окно оплаты | Ответ `show()` потерян. Не оплачено — купить можно снова. Оплачено — покупка есть в `listPurchases()`, либо сервер уже выдал её по RTDN и погасил. Выдача не больше одной |
-| T5 | Медленная карта, страница открыта всё время | Сама страница ничего не узнает. Она спрашивает ваш сервер и показывает «ждём оплату» |
-| T6 | Другой браузер по умолчанию на телефоне | Приложение может открыться не в Chrome. Покупка либо работает, либо её не предлагают |
-| T7 | Сайт обновился, приложение старое | Старая оболочка продаёт или честно просит обновиться |
+| T1 | Payment works, but the price or the purchase list does not | The page does not sell. **[Observed]** This happens, see above |
+| T2 | Open the same page in ordinary Chrome | `getDigitalGoodsService()` [refused](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing); another way is shown, not an empty screen |
+| T3 | Open the selling page through each of its addresses: from the home page, from an email link, after signing in | The price can be read everywhere: Chrome looks for the app by the page's address |
+| T4 | Reload the page or leave it while the payment window is open | The `show()` answer is lost. If not paid, you can buy again. If paid, the purchase is in `listPurchases()`, or the server has already granted it through RTDN and consumed it. At most one grant |
+| T5 | A slow card, with the page open the whole time | The page itself learns nothing. It asks your server and shows "waiting for payment" |
+| T6 | Another default browser on the phone | The app may open in something other than Chrome. The purchase either works or is not offered |
+| T7 | The site was updated, the app is old | The old shell sells, or honestly asks for an update |
 
-## Что ещё мешает
+## What else gets in the way
 
-- **CSP.** Если у сайта есть `connect-src`, проверьте на пробной странице, что политика не блокирует `https://play.google.com/billing`: Chrome может сверять с ней платёжный метод **[Предположение]**.
-- **Permissions Policy.** Digital Goods API требует [разрешения `payment`](https://wicg.github.io/digital-goods/). Заголовок `Permissions-Policy: payment=()` его отключит.
-- **HTTPS.** По HTTP Digital Goods API [недоступен](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).
-- **Сборка не из Google Play.** Тогда нужен flag Chrome [`#enable-debug-for-store-billing`](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).
-- **Token в логах.** **[Код]** Библиотека [пишет token в logcat](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/digitalgoods/Logging.java)
-  при consume и acknowledge. Не прикладывайте сырой лог к задачам, а из release-сборки эти строки уберите.
-- **`response.complete()`** лишь закрывает окно и [сообщает браузеру исход](https://www.w3.org/TR/payment-request/#complete-method). Это не acknowledge. `success` говорят после ответа сервера, `unknown` — пока исход неизвестен.
-- **Сумма в `PaymentRequest`** обязательна, но Google Play её [не использует](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing): цену берут из консоли.
+- **CSP.** If the site has `connect-src`, check on the trial page that the policy does not block `https://play.google.com/billing`: Chrome may check the payment method against it **[Assumed]**.
+- **Permissions Policy.** The Digital Goods API needs the [`payment` permission](https://wicg.github.io/digital-goods/). The header `Permissions-Policy: payment=()` turns it off.
+- **HTTPS.** Over HTTP the Digital Goods API is [unavailable](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).
+- **A build not from Google Play.** Then you need the Chrome flag [`#enable-debug-for-store-billing`](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).
+- **Tokens in logs.** **[Code]** The library [writes the token to logcat](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/digitalgoods/Logging.java)
+  on consume and acknowledge. Do not attach raw logs to tickets, and strip these lines from the release build.
+- **`response.complete()`** only closes the window and [tells the browser the outcome](https://www.w3.org/TR/payment-request/#complete-method). It is not an acknowledge. Say `success` after the server's answer and `unknown` while the outcome is unknown.
+- **The amount in `PaymentRequest`** is required, but Google Play [does not use it](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing): the price comes from the console.
 
-## Пробная страница
+## The trial page
 
-[templates/trial-page.html](../templates/trial-page.html) показывает сырой ответ каждого вызова с временем UTC и прячет token. Сама она ничего не выдаёт и не умеет consume. У неё два режима:
+[templates/trial-page.html](../templates/trial-page.html) shows the raw answer of every call with a UTC time and hides the token. It grants nothing and cannot consume. It has two modes:
 
-| Режим | Настройка | Что можно проверить |
+| Mode | Setting | What you can check |
 |---|---|---|
-| Диагностика | `SERVER` пустой | Что отвечают Chrome и Google: случаи 1–3 и ответ клиента в остальных. Страница ничего не выдаёт |
-| Вместе с сервером | `SERVER` — адрес вашего endpoint, `ACCOUNT` заполнен | Всё остальное |
+| Diagnostics | `SERVER` is empty | What Chrome and Google answer: cases 1–3, and the client's answer in the others. The page grants nothing |
+| With a server | `SERVER` is your endpoint, `ACCOUNT` is filled in | Everything else |
 
-В режиме диагностики оплаченное вернётся само, **только если покупку никто не подтвердил**. Пустой `SERVER` не останавливает RTDN: сервер, который на них подписан, может выдать и погасить покупку без страницы.
-До пробы выясните, есть ли такой обработчик, и направьте тестовые покупки в [отдельный topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
+<img src="images/trial-page.png" width="460" alt="Trial page: a token came, the server answered PENDING, not granted">
 
-Во втором режиме страница отправляет token из ответа оплаты и из `listPurchases()` на сервер и печатает его ответ. Без этого сервер не узнает об ожидающей покупке: RTDN о разовой покупке
-[приходит, когда она оплачена](https://developer.android.com/google/play/billing/integrate#pending).
+<sub>The real page with simulated Google and server answers.</sub>
 
-Замените `credits_pack` и положите страницу за allow-list:
+In diagnostics mode a paid purchase is refunded by itself **only if nobody has acknowledged it**. An empty `SERVER` does not stop RTDN: a server that subscribes to them can grant and consume the purchase without the page.
+Before the trial, find out whether there is such a handler, and route test purchases to a [separate topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
 
-- [ ] проверка на сервере, по аккаунту; остальным и без входа — 404, а не 403, чтобы не выдавать, что страница есть;
-- [ ] заголовки `Cache-Control: no-store` и `X-Robots-Tag: noindex`;
-- [ ] если CSP запрещает inline script, вынесите его в файл за той же проверкой;
-- [ ] endpoint `SERVER` принимает `{ productId, purchaseToken }` только от вошедшего человека из allow-list, не пишет token в лог и отвечает без него;
-- [ ] до включения товара [пробное уведомление RTDN](https://developer.android.com/google/play/billing/getting-ready#verify-rtdn) дошло до сервера;
-- [ ] `ACCOUNT` подставляет сервер: это `obfuscatedAccountId` вошедшего человека ([зачем](server.md#что-обязан-сервер)). Android Browser Helper передаёт его в Google **[Код]**
-  в [текущей версии](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/MethodData.java); что он дошёл, проверьте в ответе Developer API;
-- [ ] consume для случаев 5 и 7 [делает сервер](https://developer.android.com/google/play/billing/security#verify) после своей проверки. Кнопки на странице нет нарочно: `listPurchases()` отдаёт и другие
-  покупки человека, и ещё не оплаченные, и такая кнопка могла бы их погасить;
-- [ ] после пробы страница и allow-list удалены.
+In the second mode the page sends the token from the payment response and from `listPurchases()` to the server and prints its answer. Without that the server would not learn about a pending purchase: RTDN for a one-time purchase
+[arrives when it is paid](https://developer.android.com/google/play/billing/integrate#pending).
+
+Replace `credits_pack` and put the page behind an allow-list:
+
+- [ ] the check runs on the server, by account; everyone else and signed-out requests get a 404, not a 403, so as not to reveal that the page exists;
+- [ ] the headers `Cache-Control: no-store` and `X-Robots-Tag: noindex` are set;
+- [ ] if CSP forbids inline scripts, move the script to a file behind the same check;
+- [ ] the `SERVER` endpoint accepts `{ productId, purchaseToken }` only from a signed-in person on the allow-list, does not log the token and answers without it;
+- [ ] before the product is turned on, a [test RTDN](https://developer.android.com/google/play/billing/getting-ready#verify-rtdn) has reached the server;
+- [ ] the server fills in `ACCOUNT`: it is the `obfuscatedAccountId` of the signed-in person ([why](server.md#what-the-server-must-do)). Android Browser Helper passes it to Google **[Code]**
+  in the [current version](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/MethodData.java); check in the Developer API answer that it arrived;
+- [ ] for cases 5 and 7, [the server does the consume](https://developer.android.com/google/play/billing/security#verify) after its own check. The page has no such button on purpose: `listPurchases()` also returns the person's other
+  purchases, including unpaid ones, and the button could consume them;
+- [ ] after the trial, the page and the allow-list are removed.

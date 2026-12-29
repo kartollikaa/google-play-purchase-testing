@@ -1,106 +1,108 @@
-# Проба по шагам
+# The trial, step by step
 
-От пустой консоли до уборки. Обзор и карта файлов — в [README](../README.md).
+From an empty console to the clean-up. The overview and the file map are in the [README](../README.md).
 
-## Что проверять без телефона
+## What to check without a phone
 
-Проба на телефоне медленная и отвечает на один вопрос: как ведёт себя настоящий Google Play. Остальное проверяйте раньше.
+A trial on a phone is slow and answers one question: how the real Google Play behaves. Check everything else earlier.
 
-| Уровень | Что проверяет | Чего не докажет |
+| Level | What it checks | What it does not prove |
 |---|---|---|
-| Автотесты с подставным Billing | Ветки `PURCHASED`, `PENDING`, отказ, повтор token, сбой consume, восстановление при старте | Что ваши представления о Google верны |
-| License tester и тестовые карты | Настоящее окно, token, состояния и заказы. Денег не берут | Настоящую карту и налоги: для test purchases [налог не считают](https://developer.android.com/google/play/billing/test/setup#license-testers) |
-| Обычный аккаунт | Что приложение не опирается на особенности тестировщика. Google [советует](https://developer.android.com/google/play/billing/test/setup#license-testers) и такую проверку | Это настоящие деньги: только владелец аккаунта, вне этой пробы |
+| Automated tests with a fake Billing | The `PURCHASED`, `PENDING` and decline branches, a repeated token, a failed consume, recovery on start | That your idea of Google is right |
+| License tester and test cards | The real window, the token, states and orders. No money is taken | A real card and taxes: test purchases [are not taxed](https://developer.android.com/google/play/billing/test/setup#license-testers) |
+| An ordinary account | That the app does not rely on tester behaviour. Google [recommends](https://developer.android.com/google/play/billing/test/setup#license-testers) this check too | This is real money: only the account owner, outside this trial |
 
-Что именно проверять автотестами: [сервер](server.md#автотесты-сервера), [нативный клиент](native.md#автотесты-без-телефона).
+What exactly to cover with automated tests: [the server](server.md#automated-server-tests), [the native client](native.md#automated-tests-without-a-phone).
 
-Чтобы первый уровень был возможен, спрячьте Billing за узким интерфейсом: цены, запуск оплаты, список покупок, consume, поток
-обновлений. Сборка с другим application ID (`com.example.app.debug`) не продаёт товары `com.example.app`: package name
-[должен совпадать](https://developer.android.com/google/play/billing/test/setup#license-testers) с приложением в консоли. Дайте ей подставной Billing.
+To make the first level possible, hide Billing behind a narrow interface: prices, starting a payment, the purchase list, consume, the stream
+of updates. A build with another application ID (`com.example.app.debug`) does not sell the products of `com.example.app`: the package name
+[must match](https://developer.android.com/google/play/billing/test/setup#license-testers) the app in the console. Give such a build a fake Billing.
 
-## Шаги
+## Steps
 
-Скопируйте [журнал](../templates/trial-log.md) в закрытое место и заполняйте по ходу. Каждое изменение в живой системе пишите вместе с тем,
-как его отменить.
+![Six steps: agree, console, server, phone, cases, clean up](images/trial-route.svg)
 
-### 0. Договориться
+Copy the [log](../templates/trial-log.md) to a private place and fill it in as you go. Write down every change to a live system together with
+how to undo it.
 
-- [ ] Есть с чего начинать ([полный список у Google](https://developer.android.com/google/play/billing/getting-ready)): аккаунт разработчика связан с payments profile, в сборке подключён
-  Billing, у сервера есть доступ к Google Play Developer API.
-- [ ] Владелец аккаунта знает, что товар с ценой может стать виден в магазине, и согласен ([почему](play-console.md#что-видно-снаружи)).
-- [ ] **Владелец отдельно согласился на включение товара:** пока он включён, купить его за настоящие деньги могут и посторонние
-  ([почему](play-console.md#4-включить-и-выключить)). Безопаснее пробовать, пока приложение есть только в Internal testing.
-- [ ] Поделено, кто что делает. **Только владелец:** принять условия, payments profile, налоговая категория, trader declaration,
-  цена, начало публичных продаж, пароль и отпечаток. **Агент по согласованному плану:** черновик товара, страны, включение на время пробы, телефон, журнал, уборка.
-- [ ] Таблица случаев заполнена до пробы: общие случаи и [свои для платформы](platforms.md#что-из-этого-следует-для-пробы), шаги и ожидание. Результат — сразу после каждого случая.
-- [ ] Назначены крайний срок выключения и человек, который выключит товар, если проба сорвётся.
+### 0. Agree first
 
-### 1. Подготовить консоль
+- [ ] You have what you need to start ([Google's full list](https://developer.android.com/google/play/billing/getting-ready)): the developer account is linked to a payments profile, the build includes
+  Billing, the server has access to the Google Play Developer API.
+- [ ] The account owner knows that a product with a price may become visible in the store, and agrees ([why](play-console.md#what-outsiders-can-see)).
+- [ ] **The owner has separately agreed to turning the product on:** while it is on, outsiders can buy it for real money too
+  ([why](play-console.md#4-turn-the-product-on-and-off)). It is safer to run the trial while the app exists only in Internal testing.
+- [ ] It is settled who does what. **Only the owner:** accepting terms, the payments profile, the tax category, the trader declaration,
+  the price, the start of public sales, the password and fingerprint. **An agent, following the agreed plan:** the product draft, countries, turning it on for the trial, the phone, the log, the clean-up.
+- [ ] The case table is filled in before the trial: the common cases and [those of your platform](platforms.md#what-this-means-for-the-trial), with steps and expectations. Results go in right after each case.
+- [ ] There is a switch-off deadline and a person who will turn the product off if the trial breaks down.
 
-Подробно: [docs/play-console.md](play-console.md). Порядок важен.
+### 1. Prepare the console
 
-- [ ] License testing включён, страница перезагружена, список на месте.
-- [ ] Сборка лежит в testing track, тестировщик принял приглашение.
-- [ ] Публичная страница приложения снята «до» в нескольких странах. Приложения нет в открытом доступе — записать «страницы нет» и проверить способ на другом, продающем.
-- [ ] Товар и purchase option созданы как Draft, доступна одна страна — страна Play-аккаунта тестировщика, «новые страны» выключены.
-- [ ] Публичная страница снята «после» и сравнена.
+Details: [docs/play-console.md](play-console.md). The order matters.
 
-### 2. Подготовить сервер
+- [ ] License testing is on, the page has been reloaded, the list is in place.
+- [ ] The build is in a testing track, and the tester has accepted the invitation.
+- [ ] The app's public page has been captured "before" in several countries. If the app is not public, write "no page" and test the method on another app that sells something.
+- [ ] The product and the purchase option are created as Draft, one country is available (the country of the tester's Play account), "new countries" is off.
+- [ ] The public page has been captured "after" and compared.
 
-- [ ] Сервер спрашивает [`purchases.productsv2.getproductpurchasev2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2)
-  и решает сам. [Что он обязан уметь](server.md#что-обязан-сервер).
-- [ ] Место для пробы спрятано: отвечает только аккаунтам из allow-list, остальным — 404. Для TWA есть [готовая страница](../templates/trial-page.html), в нативном приложении это скрытый экран: сервер решает, показать ли его.
-- [ ] Каждый ответ печатается с временем в UTC. Token — только как «present, N characters», номер заказа не печатается: в журнал, снимки и чат они не попадают.
-- [ ] Для чужого аккаунта и без входа проверено, что там 404.
-- [ ] Клиент передаёт token серверу сразу, и ожидающий тоже; сервер ответил. Для TWA это [режим с сервером](twa.md#пробная-страница).
-- [ ] [Доступ к Google](server.md#доступ-к-google) проверен без покупки. Запрос с настоящим token впервые проверяется на первой тестовой покупке.
-- [ ] Сервер умеет consume или acknowledge. Если ещё нет, пробу начать можно, но каждая оплаченная покупка тестировщика сама вернётся
-  [через три минуты](server.md#что-обязан-сервер), а случаи, где нужна выдача, останутся «не проверяли».
+### 2. Prepare the server
 
-### 3. Подготовить телефон
+- [ ] The server asks [`purchases.productsv2.getproductpurchasev2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2)
+  and decides for itself. [What it must do](server.md#what-the-server-must-do).
+- [ ] The place for the trial is hidden: it answers only allow-listed accounts and gives everyone else a 404. For a TWA there is a [ready-made page](../templates/trial-page.html); in a native app it is a hidden screen, and the server decides whether to show it.
+- [ ] Every answer is printed with a time in UTC. The token appears only as "present, N characters" and the order number is not printed: they do not get into the log, screenshots or chat.
+- [ ] You have checked that another account and a signed-out request get a 404.
+- [ ] The client sends the token to the server at once, a pending one too; the server has answered. For a TWA this is the [mode with a server](twa.md#the-trial-page).
+- [ ] [Access to Google](server.md#access-to-google) has been checked without a purchase. A request with a real token is first checked on the first test purchase.
+- [ ] The server can consume or acknowledge. If it cannot yet, you may start the trial, but every paid tester purchase will be refunded by itself
+  [after three minutes](server.md#what-the-server-must-do), and the cases that need a grant stay "not checked".
 
-Подробно: [docs/phone.md](phone.md).
+### 3. Prepare the phone
 
-- [ ] Приложение установлено из Google Play. License tester [может ставить и свою сборку](https://developer.android.com/google/play/billing/test/setup#license-testers),
-  но проба на сборке из Play заодно проверяет подпись, а для TWA это [решает дело](twa.md#проверка-по-порядку).
-- [ ] Известно, какой аккаунт заплатит. Если их несколько, Play берёт тот, которым [скачали приложение](https://developer.android.com/google/play/billing/test/setup#license-testers),
-  а если не скачивал ни один — первый на телефоне. Перед первой оплатой раскройте окно Google и посмотрите, чей это аккаунт.
-- [ ] Список покупок отвечает без ошибки. Цены ещё не будет: Draft приложению [не отдают](https://support.google.com/googleplay/android-developer/answer/16430488?hl=en).
+Details: [docs/phone.md](phone.md).
 
-### 4. Включить товар и пройти случаи
+- [ ] The app was installed from Google Play. A license tester [may install their own build](https://developer.android.com/google/play/billing/test/setup#license-testers),
+  but a trial on a build from Play also checks the signature, and for a TWA that [makes all the difference](twa.md#check-in-this-order).
+- [ ] You know which account will pay. If there are several, Play takes the one that [downloaded the app](https://developer.android.com/google/play/billing/test/setup#license-testers),
+  and if none did, the first one on the phone. Before the first payment, expand the Google window and see whose account it is.
+- [ ] The purchase list answers without an error. There is no price yet: a Draft [is not returned](https://support.google.com/googleplay/android-developer/answer/16430488?hl=en) to the app.
 
-- [ ] Напоминание о выключении **уже стоит**. Только после этого purchase option активирован, время записано.
-- [ ] Цена читается. Она может появиться не сразу; если к назначенному времени её нет — выключить товар и разбираться без спешки.
-  Без цены и списка покупок не платить, даже если окно оплаты открывается.
-- [ ] Что-то пошло не так — **сначала выключить товар**, потом искать причину.
-- [ ] **Перед каждой оплатой** прочитано окно Google. Дальше — только если верно и то и другое:
-  1. написано, что это тестовый заказ и денег не возьмут («This is a test order, you will not be charged»; точный текст зависит от языка и версии);
-  2. выбрана именно та тестовая карта, которая нужна в этом случае.
+### 4. Turn the product on and go through the cases
 
-  Не сошлось хоть одно — закрыть окно, выключить товар и проверить License testing. Настоящую карту не использовать никогда.
-- [ ] Просят пароль или отпечаток — их вводит человек.
-- [ ] По каждой покупке собраны **три свидетельства**: ответ приложению или странице, окно Google Play, заказ в консоли. Четвёртое,
-  если сервер готов, — состояние из Play Developer API.
-- [ ] Для медленной карты консоль открыта **сразу**, пока оплата ещё ждёт: через несколько минут этого состояния уже не увидеть.
+- [ ] The switch-off reminder is **already set**. Only then is the purchase option activated and the time written down.
+- [ ] The price can be read. It may take a while to appear; if it is not there by the time you set, turn the product off and investigate without hurry.
+  Do not pay without a price and a purchase list, even if the payment window opens.
+- [ ] If anything goes wrong, **turn the product off first**, then look for the cause.
+- [ ] **Before every payment** the Google window has been read. Go on only if both are true:
+  1. it says that this is a test order and no money will be taken ("This is a test order, you will not be charged"; the exact text depends on language and version);
+  2. the selected card is the very test card this case needs.
 
-Начните с закрытого окна и карты, которая всегда отклоняет: вы увидите окно оплаты и ответы, пока ничего не куплено.
+  If either is wrong, close the window, turn the product off and check License testing. Never use a real card.
+- [ ] If a password or fingerprint is requested, a person provides it.
+- [ ] Each purchase has **three pieces of evidence**: the answer to the app or page, the Google Play window, the order in the console. The fourth,
+  if the server is ready, is the state from the Play Developer API.
+- [ ] For a slow card, the console is opened **at once**, while the payment is still pending: a few minutes later that state is gone.
 
-### 5. Прибрать
+Start with closing the window and with the card that always declines: you will see the payment window and the answers before anything is bought.
 
-- [ ] Выключены **все** purchase options, которые включали; время записано, страница перезагружена и показывает Inactive.
-- [ ] У каждой начатой покупки известен конец: consumed, acknowledged (вечный товар), отменена или возвращена. Ожидающих нет.
-- [ ] В заказах за время пробы нет чужих покупок. Если есть, сообщить владельцу: это настоящие деньги.
-- [ ] Пробовали подписки — пройдена [их уборка](subscriptions.md#уборка-после-подписок): выключенный тариф купленные подписки не останавливает.
-- [ ] Если придерживали consume, режим снят, и сервер снова завершает покупки сам.
-- [ ] Пробная страница и allow-list удалены. Проверено, что тестировщик тоже получает 404.
-- [ ] Записано, что осталось нарочно: License testing, товар без активных options, строка о покупках на публичной странице.
-- [ ] Ошибки в журнале исправлены открыто: «раньше написано А, это неверно, потому что Б».
+### 5. Clean up
 
-Прерванная проба заканчивается этим же списком.
+- [ ] **All** purchase options you turned on are off; the time is written down, the page has been reloaded and shows Inactive.
+- [ ] Every started purchase has a known end: consumed, acknowledged (a permanent product), cancelled or refunded. None are pending.
+- [ ] The orders for the trial period contain no purchases by outsiders. If they do, tell the owner: that is real money.
+- [ ] If you tried subscriptions, you have done [their clean-up](subscriptions.md#clean-up-after-subscriptions): turning a plan off does not stop subscriptions already bought.
+- [ ] If you held back consume, that mode is lifted and the server finishes purchases by itself again.
+- [ ] The trial page and the allow-list are removed. You have checked that the tester gets a 404 as well.
+- [ ] What was left on purpose is written down: License testing, a product with no active options, the purchases line on the public page.
+- [ ] Mistakes in the log are corrected openly: "it said A before, that is wrong because of B".
 
-## Проба закончена, если
+A trial that was cut short ends with the same list.
 
-- у каждого случая есть результат и время, либо честное «не проверяли» и причина;
-- для каждого случая известно, что сделал сервер, а не только что показал телефон;
-- товар выключен, и это видно в консоли после перезагрузки;
-- наблюдения не выданы за правила, а причина каждой поломки доказана: изменили одну вещь, и ошибка ушла.
+## The trial is finished when
+
+- every case has a result and a time, or an honest "not checked" and a reason;
+- for every case you know what the server did, not only what the phone showed;
+- the product is off, and the console shows it after a reload;
+- observations are not presented as rules, and the cause of every failure is proven: one thing was changed and the error went away.

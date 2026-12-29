@@ -1,158 +1,164 @@
-# Покупки в нативном Android-приложении
+# Purchases in a native Android app
 
-Для Kotlin и Java, а также для Flutter, React Native и подобных: под их plugin та же библиотека. Чем это отличается от web — в [сравнении](platforms.md).
+For Kotlin and Java, and also for Flutter, React Native and the like: their plugins use the same library. How this differs from the web is in the [comparison](platforms.md).
 
-Эти случаи **не пробовали на телефоне**: наблюдения в инструкции получены в Trusted Web Activity. Здесь — документация Google и советы.
+These cases have **not been tried on a phone**: the observations in this guide come from a Trusted Web Activity. This page is Google's documentation plus advice.
 
-## Подготовить приложение
+## Prepare the app
 
-- [ ] **Версия Play Billing Library** принимается магазином. Каждая живёт [около двух лет](https://developer.android.com/google/play/billing/deprecation-faq): новые версии приложения с Library 7 не принимают с 31 августа 2026
-  (по запросу — с 1 ноября), с Library 8 — с 31 августа 2027.
-- [ ] **Application ID тот же**, что в консоли. `com.example.app.debug` — другое приложение, и товаров у него нет.
-- [ ] **Ожидающие оплаты включены:** [`enablePendingPurchases(…enableOneTimeProducts()…)`](https://developer.android.com/google/play/billing/integrate#pending). Для разовых товаров это обязательно.
-- [ ] **Один `BillingClient`** [на всё приложение](https://developer.android.com/google/play/billing/integrate#initialize). Два соединения — два сообщения об одной покупке.
-- [ ] **Переподключение:** включён [`enableAutoServiceReconnection()`](https://developer.android.com/google/play/billing/integrate#automatic-service-reconnection) или написан свой повтор.
-- [ ] **Покупки спрашивают** сразу после подключения и при каждом возвращении в приложение: [`queryPurchasesAsync()`](https://developer.android.com/google/play/billing/integrate#process).
-- [ ] **Запросы ждут подключения.** До его конца библиотеку [вызывать нельзя](https://developer.android.com/reference/com/android/billingclient/api/BillingClient), а первый `onResume()` часто случается раньше.
-- [ ] **Цена свежая.** Товар запрашивают при каждом открытии экрана продажи: с устаревшим объектом оплата [может не открыться](https://developer.android.com/google/play/billing/integrate).
-- [ ] **`setObfuscatedAccountId()`** передаётся при оплате ([зачем](server.md#что-обязан-сервер)).
+- [ ] **The Play Billing Library version** is accepted by the store. Each one lives [about two years](https://developer.android.com/google/play/billing/deprecation-faq): new app versions with Library 7 are not accepted after August 31, 2026
+  (November 1 with an extension), with Library 8 after August 31, 2027.
+- [ ] **The application ID is the same** as in the console. `com.example.app.debug` is a different app and has no products.
+- [ ] **Pending purchases are enabled:** [`enablePendingPurchases(…enableOneTimeProducts()…)`](https://developer.android.com/google/play/billing/integrate#pending). This is required for one-time products.
+- [ ] **One `BillingClient`** [for the whole app](https://developer.android.com/google/play/billing/integrate#initialize). Two connections mean two messages about one purchase.
+- [ ] **Reconnection:** [`enableAutoServiceReconnection()`](https://developer.android.com/google/play/billing/integrate#automatic-service-reconnection) is on, or you wrote your own retry.
+- [ ] **Purchases are queried** right after connecting and on every return to the app: [`queryPurchasesAsync()`](https://developer.android.com/google/play/billing/integrate#process).
+- [ ] **Requests wait for the connection.** You [must not call](https://developer.android.com/reference/com/android/billingclient/api/BillingClient) the library before it is ready, and the first `onResume()` often comes earlier.
+- [ ] **The price is fresh.** The product is queried every time the sales screen opens: with a stale object the payment [may fail to open](https://developer.android.com/google/play/billing/integrate).
+- [ ] **`setObfuscatedAccountId()`** is passed with the payment ([why](server.md#what-the-server-must-do)).
 
-Каркас, который это делает: [templates/PlayBilling.kt](../templates/PlayBilling.kt). Он рассчитан на один товар с одной purchase option;
-для нескольких нужно [выбрать предложение и передать его offer token](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers). Он компилируется с Library 9.1.0, но на телефоне его не запускали. В 9.2.1 `purchase.products`
-[заменили](https://developer.android.com/google/play/billing/release-notes) на `getProductsList()`; старое имя устарело, но осталось.
+A skeleton that does this: [templates/PlayBilling.kt](../templates/PlayBilling.kt). It is made for one product with one purchase option;
+for several you need to [choose an offer and pass its offer token](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers). It compiles against Library 9.1.0 but has not been run on a phone. In 9.2.1 `purchase.products`
+[was replaced](https://developer.android.com/google/play/billing/release-notes) by `getProductsList()`; the old name is deprecated but still there.
 
-## Как проходит покупка
+## How a purchase goes
+
+![The app connects, asks for unfinished purchases and the price, opens the window, and later receives PENDING or PURCHASED](images/native-flow.svg)
 
 ```text
-подключиться → спросить незаконченные покупки → спросить товар и цену
-  → launchBillingFlow()   вернул OK: окно ОТКРЫЛОСЬ, ещё ничего не куплено
-  → onPurchasesUpdated()  вот итог, и он бывает не один
-       PENDING   → «ждём оплату», token отправить серверу, товар не давать
-       PURCHASED → token отправить серверу, показать товар после его ответа
+connect → ask for unfinished purchases → ask for the product and price
+  → launchBillingFlow()   returned OK: the window OPENED, nothing is bought yet
+  → onPurchasesUpdated()  this is the outcome, and there can be more than one
+       PENDING   → "waiting for payment", send the token to the server, do not grant
+       PURCHASED → send the token to the server, show the product after its answer
 ```
 
-Три частые ошибки:
+Three common mistakes:
 
-1. **Считать `OK` от `launchBillingFlow()` покупкой.** Это только открытое окно.
-2. **Слушать итог на экране покупки.** Экран закрыли, а покупка пришла позже, и её никто не принял. Слушатель живёт столько же, сколько приложение.
-3. **Ждать итог только после нажатия.** Он приходит и сам: ожидающая оплата прошла, товар получен по promo code, куплено на другом устройстве.
+1. **Treating `OK` from `launchBillingFlow()` as a purchase.** It only means the window opened.
+2. **Listening for the outcome on the purchase screen.** The screen was closed, the purchase came later, and nobody received it. The listener must live as long as the app.
+3. **Expecting an outcome only after a tap.** It also comes by itself: a pending payment cleared, a promo code was redeemed, something was bought on another device.
 
-## Быстрый круг без Google Play
+## A fast loop without Google Play
 
-License tester может поставить сборку прямо с компьютера, [даже с debug-подписью](https://developer.android.com/google/play/billing/test/setup#license-testers), если application ID совпадает. Загружать каждую правку в консоль не нужно.
+A license tester can install a build straight from a computer, [even with a debug signature](https://developer.android.com/google/play/billing/test/setup#license-testers), if the application ID matches. There is no need to upload every change to the console.
 
 ```sh
 adb install -r app-release.apk
 adb shell dumpsys package com.example.app | grep -E 'versionName|installerPackageName'
 ```
 
-- [ ] Настоящая сборка из Google Play с другой подписью поверх не встанет: её придётся удалить вместе с данными. Если данные нужны, возьмите другой телефон.
-- [ ] Последний прогон — всё равно на сборке **из Google Play**: только он проверяет настоящую подпись, сжатие кода и доставку.
+- [ ] A real build from Google Play with a different signature will not install over it: you have to remove the app together with its data. If you need the data, use another phone.
+- [ ] The final run still uses a build **from Google Play**: only that checks the real signature, code shrinking and delivery.
 
-## Коды ответа
+## Response codes
 
-Полный список и советы — [у Google](https://developer.android.com/google/play/billing/errors).
+The full list and advice are [at Google](https://developer.android.com/google/play/billing/errors).
 
-| Код | Что значит | Что делать приложению |
+| Code | What it means | What the app should do |
 |---|---|---|
-| `OK` (0) | Запрос выполнен | Смотреть состояние каждой покупки |
-| `USER_CANCELED` (1) | Человек закрыл окно | Ничего, это не ошибка |
-| `ITEM_ALREADY_OWNED` (7) | Уже куплено и не consumed | Спросить список покупок и доделать старую |
-| `ITEM_NOT_OWNED` (8) | Consume того, чего нет | Обновить список; возможно, уже погашено |
-| `ITEM_UNAVAILABLE` (4) | Товар этому человеку недоступен | Проверить, что он Active, страна подходит, а приложение опубликовано; [подождать](https://developer.android.com/google/play/billing/errors#item_unavailable) |
-| `BILLING_UNAVAILABLE` (3) | Старый Play Store, страна, запрет администратора, не прошёл способ оплаты | Объяснить и дать кнопку «Повторить» |
-| `NETWORK_ERROR` (12), `SERVICE_UNAVAILABLE` (2), `SERVICE_DISCONNECTED` (−1) | Временное | При человеке — пара быстрых попыток, в фоне — с растущей паузой |
-| `ERROR` (6) | Сбой внутри Google Play | Как временное, но с пределом попыток |
-| `DEVELOPER_ERROR` (5) | Неверный вызов | Чинить код: читать `debugMessage` |
-| `FEATURE_NOT_SUPPORTED` (−2) | Телефон этого не умеет; одна из причин — старый Play Store | Не предлагать эту возможность |
+| `OK` (0) | The request succeeded | Look at the state of each purchase |
+| `USER_CANCELED` (1) | The person closed the window | Nothing, this is not an error |
+| `ITEM_ALREADY_OWNED` (7) | Already bought and not consumed | Ask for the purchase list and finish the old one |
+| `ITEM_NOT_OWNED` (8) | Consume of something not owned | Refresh the list; it may already be consumed |
+| `ITEM_UNAVAILABLE` (4) | The product is not available to this person | Check that it is Active, the country fits and the app is published; [wait](https://developer.android.com/google/play/billing/errors#item_unavailable) |
+| `BILLING_UNAVAILABLE` (3) | An old Play Store, the country, an administrator's ban, a failed payment method | Explain and offer a "Try again" button |
+| `NETWORK_ERROR` (12), `SERVICE_UNAVAILABLE` (2), `SERVICE_DISCONNECTED` (−1) | Temporary | With a person waiting, a couple of quick retries; in the background, retries with a growing delay |
+| `ERROR` (6) | A failure inside Google Play | Treat as temporary, but limit the retries |
+| `DEVELOPER_ERROR` (5) | A wrong call | Fix the code: read `debugMessage` |
+| `FEATURE_NOT_SUPPORTED` (−2) | The phone cannot do this; an old Play Store is one possible reason | Do not offer the feature |
 
-Код отказа тестовой карты в документации не назван. Запишите, какой увидите, вместе с [дополнительным кодом](https://developer.android.com/reference/com/android/billingclient/api/BillingResult), и не показывайте человеку «Вы отменили».
+The documentation does not name the code for a declined test card. Write down the one you see, together with the [sub-response code](https://developer.android.com/reference/com/android/billingclient/api/BillingResult), and do not tell the person "You cancelled".
 
-После ошибки сети при оплате **сначала спросите список покупок**, а потом предлагайте повтор: деньги могли уйти.
+After a network error during a payment, **ask for the purchase list first** and offer a retry second: the money may already be gone.
 
-### Товара нет в ответе
+### The product is missing from the answer
 
-- [ ] `unfetchedProductList` прочитан: там [причина по каждому товару](https://developer.android.com/google/play/billing/integrate#process-the-result).
-- [ ] Purchase option Active, страна Play-аккаунта в списке доступных.
-- [ ] Product ID и тип совпадают: `INAPP` для разового, `SUBS` для подписки.
-- [ ] Application ID совпадает с консолью, приложение есть хотя бы в testing track.
-- [ ] После активации прошло время: Google предупреждает о [задержке](https://developer.android.com/google/play/billing/errors#item_unavailable).
+- [ ] You have read `unfetchedProductList`: it has [a reason for each product](https://developer.android.com/google/play/billing/integrate#process-the-result).
+- [ ] The purchase option is Active, and the Play account's country is among the available ones.
+- [ ] The product ID and type match: `INAPP` for a one-time product, `SUBS` for a subscription.
+- [ ] The application ID matches the console, and the app is at least in a testing track.
+- [ ] Some time has passed since activation: Google warns about a [delay](https://developer.android.com/google/play/billing/errors#item_unavailable).
 
-## Подменить ответы Google
+## Simulate Google's answers
 
-Сбой сети у Google по заказу не случится, поэтому есть [Response Simulator](https://developer.android.com/google/play/billing/test-response-codes) в приложении Play Billing Lab: он подставляет выбранный код в любой вызов библиотеки. Нужна Library 7.1.1 или новее.
+A network failure at Google will not happen on request, so there is a [Response Simulator](https://developer.android.com/google/play/billing/test-response-codes) in the Play Billing Lab app: it puts the code you choose into any library call. It needs Library 7.1.1 or newer.
 
-- [ ] В manifest **отдельной тестовой сборки** добавлены два тега:
+<img src="images/google-response-simulator.png" width="250" alt="Response simulator: choose a response code for each Billing Library call">
+
+<sub>Screenshot from [Google's documentation](https://developer.android.com/google/play/billing/test-response-codes), [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), resized.</sub>
+
+- [ ] Two tags are added to the manifest of a **separate test build**:
 
   ```xml
   <meta-data android:name="com.google.android.play.largest_release_audience.NONPRODUCTION" android:value="" />
   <meta-data android:name="com.google.android.play.billingclient.enableBillingOverridesTesting" android:value="true" />
   ```
 
-- [ ] Первый тег не даёт случайно выпустить такую сборку. Из production manifest оба убраны.
-- [ ] Сначала открыт Play Billing Lab, потом ваше приложение.
-- [ ] Пройдены: сбой подключения, `NETWORK_ERROR` при запросе цены, `ITEM_ALREADY_OWNED` при оплате, ошибка consume, если его делает приложение.
-- [ ] После проверки подмена выключена.
+- [ ] The first tag keeps you from releasing such a build by accident. Both are absent from the production manifest.
+- [ ] Play Billing Lab is opened first, your app second.
+- [ ] You have gone through: a failed connection, `NETWORK_ERROR` on the price request, `ITEM_ALREADY_OWNED` on payment, a consume error if the app does the consume.
+- [ ] The simulation is turned off afterwards.
 
-В том же приложении можно [сменить страну](https://developer.android.com/google/play/billing/test/regions-and-promos#regions): настройка держится [два часа](https://developer.android.com/google/play/billing/test/setup#play-billing-lab).
-**Настоящие способы оплаты там не включайте** ([почему](play-console.md#страны)).
+The same app can [change the country](https://developer.android.com/google/play/billing/test/regions-and-promos#regions): the setting lasts [two hours](https://developer.android.com/google/play/billing/test/setup#play-billing-lab).
+**Do not turn on real payment methods there** ([why](play-console.md#countries)).
 
-## Автотесты без телефона
+## Automated tests without a phone
 
-Прячем библиотеку за интерфейсом (в каркасе это `Store`) и подставляем свой. Проверьте:
+Hide the library behind an interface (`Store` in the skeleton) and plug in your own. Check:
 
-- [ ] оплачено → token ушёл серверу; пришёл трижды — выдача одна; товар показан после ответа сервера;
-- [ ] `PENDING` → товара нет, экран говорит «ждём оплату»; потом `PURCHASED` → товар появился;
-- [ ] запрос сделан до конца подключения → выполнен после него, а при неудаче экран об этом узнал;
-- [ ] «покупок нет» и «не удалось спросить» — разные экраны;
-- [ ] итог пришёл, когда экран покупки уже закрыт;
-- [ ] пока покупают один товар, пришла старая ожидавшая покупка: они не перепутались;
-- [ ] старт с незаконченной покупкой → доделана без участия человека;
-- [ ] чужие и незнакомые товары в списке не тронуты;
-- [ ] `ITEM_ALREADY_OWNED` → спрошен список, старая покупка доделана;
-- [ ] каждый код ответа ведёт к своему тексту на экране;
-- [ ] цены не пришли → кнопки «Купить» нет, а не кнопка без цены;
-- [ ] сервер недоступен → token сохранён и отправлен позже;
-- [ ] два быстрых нажатия «Купить» → одно окно;
-- [ ] у двух товаров одинаковая цена после пересчёта валют → экран выдержал.
+- [ ] paid → the token went to the server; it arrived three times → one grant; the product is shown after the server's answer;
+- [ ] `PENDING` → no product, the screen says "waiting for payment"; then `PURCHASED` → the product appears;
+- [ ] a request made before the connection is ready → runs after it, and on failure the screen is told;
+- [ ] "no purchases" and "could not ask" are different screens;
+- [ ] the outcome arrives when the purchase screen is already closed;
+- [ ] while one product is being bought, an old pending purchase arrives: they are not mixed up;
+- [ ] start with an unfinished purchase → it is finished without human action;
+- [ ] other and unknown products in the list are left alone;
+- [ ] `ITEM_ALREADY_OWNED` → the list is queried, the old purchase finished;
+- [ ] every response code leads to its own text on the screen;
+- [ ] prices did not arrive → there is no Buy button, rather than a button without a price;
+- [ ] the server is down → the token is saved and sent later;
+- [ ] two quick taps on Buy → one window;
+- [ ] two products have the same price after currency conversion → the screen copes.
 
-Debug-сборке с другим application ID дайте подставной `Store`: экран можно смотреть и показывать без денег. Проверьте, что в release его нет.
+Give a debug build with another application ID a fake `Store`: you can look at the screen and show it without money. Check that the release build does not contain it.
 
-## Случаи только для нативного
+## Native-only cases
 
-В дополнение к [общей таблице](cases.md#таблица). Всё это — ожидания.
+In addition to the [common table](cases.md#the-table). All of these are expectations.
 
-Библиотека не обещает прислать покупку ровно один раз. Поэтому считают не сообщения, а **выдачи: она одна**. Если оплату прервали, сначала выясните у сервера и в заказах, чем она кончилась:
+The library does not promise to deliver a purchase exactly once. So count **grants, not messages: there is one**. If a payment was interrupted, first find out from the server and the orders how it ended:
 
-- **не оплачено** — в списке пусто, товара нет, купить можно снова;
-- **оплачено, не завершено** — покупка есть в `queryPurchasesAsync()`, приложение отдаёт token серверу;
-- **сервер уже сделал consume** — в списке пусто, но товар выдан. Это успех, а не потеря.
+- **not paid**: the list is empty, there is no product, you can buy again;
+- **paid, not finished**: the purchase is in `queryPurchasesAsync()`, and the app hands the token to the server;
+- **the server has already consumed it**: the list is empty, but the product is granted. That is success, not a loss.
 
-| # | Случай | Чего ждать |
+| # | Case | What to expect |
 |---|---|---|
-| N1 | Повернуть экран или сменить тему, пока открыто окно оплаты | Один из трёх исходов выше, выдача не больше одной |
-| N2 | Свернуть приложение во время оплаты, вернуться из списка недавних | Один из трёх исходов выше; экран показывает верный |
-| N3 | Процесс убит во время оплаты: свернуть и выполнить `adb shell am kill com.example.app` | То же при следующем старте. «Don't keep activities» [проверяет другое](https://developer.android.com/studio/debug/dev-options): уничтожает экраны, а процесс живёт. Пройдите и так |
-| N4 | Медленная карта: приложение **открыто и подключено**, когда оплата прошла | [Listener вызван ещё раз](https://developer.android.com/google/play/billing/integrate#pending) с `PURCHASED` |
-| N5 | Медленная карта: приложение **закрыто**, когда оплата прошла | Найдена при старте. Если сервер узнал из RTDN раньше и сделал consume — список пуст, а товар выдан |
-| N6 | Два телефона, на обоих один Google-аккаунт **и один аккаунт вашего приложения**: купить на одном, открыть другое | Право есть на обоих, выдача одна |
-| N7 | [Promo code](https://developer.android.com/google/play/billing/test/regions-and-promos#promo), активированный в Google Play, а не в приложении | Покупка пришла сама; номера заказа [может не быть](https://developer.android.com/google/play/billing/security#verify), привязки к пользователю тоже |
-| N8 | Обновить приложение, пока оплата ждёт | Новая версия её доделала |
-| N9 | Телефон без Google Play или с устаревшим | Понятный отказ, остальное приложение работает |
+| N1 | Rotate the screen or switch the theme while the payment window is open | One of the three outcomes above, at most one grant |
+| N2 | Send the app to the background during a payment, come back from recents | One of the three outcomes above; the screen shows the right one |
+| N3 | The process is killed during a payment: go to the background and run `adb shell am kill com.example.app` | The same on the next start. "Don't keep activities" [checks something else](https://developer.android.com/studio/debug/dev-options): it destroys screens while the process lives on. Try that too |
+| N4 | A slow card: the app is **open and connected** when the payment clears | [The listener is called again](https://developer.android.com/google/play/billing/integrate#pending) with `PURCHASED` |
+| N5 | A slow card: the app is **closed** when the payment clears | Found on start. If the server heard from RTDN first and consumed it, the list is empty and the product is granted |
+| N6 | Two phones, both with the same Google account **and the same account in your app**: buy on one, open the other | The right is on both, one grant |
+| N7 | A [promo code](https://developer.android.com/google/play/billing/test/regions-and-promos#promo) redeemed in Google Play, not in the app | The purchase arrives by itself; it [may have no order number](https://developer.android.com/google/play/billing/security#verify), and no link to a user either |
+| N8 | Update the app while a payment is pending | The new version finished it |
+| N9 | A phone without Google Play or with an outdated one | A clear refusal, the rest of the app works |
 
-Для N7 решите заранее, кому достаётся такая покупка: Google советует [отдать вошедшему человеку или спросить](https://developer.android.com/google/play/billing/integrate#granting-entitlement).
+For N7, decide in advance who gets such a purchase: Google advises to [give it to the signed-in person or ask](https://developer.android.com/google/play/billing/integrate#granting-entitlement).
 
-## Если покупки идут через plugin
+## If purchases go through a plugin
 
-- [ ] Известна версия Play Billing Library **внутри** plugin, срок её жизни проверен по [таблице](https://developer.android.com/google/play/billing/deprecation-faq).
-- [ ] Plugin отдаёт состояние `PENDING` отдельно. Если он сообщает просто «success», проверяйте только на сервере.
-- [ ] Понятно, **кто делает acknowledge**. Многие plugin подтверждают покупку сами, иногда до ответа вашего сервера **[Предположение]**: проверьте свой. Тогда товар мог не дойти, а Google деньги уже не вернёт.
-- [ ] Незаконченные покупки спрашиваются при старте, а не только кнопкой «Восстановить».
-- [ ] Для iOS нужна отдельная проба: там другой магазин и другие правила.
+- [ ] You know the Play Billing Library version **inside** the plugin and have checked its lifetime in the [table](https://developer.android.com/google/play/billing/deprecation-faq).
+- [ ] The plugin reports the `PENDING` state separately. If it only says "success", check on the server alone.
+- [ ] It is clear **who acknowledges**. Many plugins acknowledge by themselves, sometimes before your server's answer **[Assumed]**: check yours. Then the product may never have arrived, and Google will no longer return the money.
+- [ ] Unfinished purchases are queried on start, not only by a "Restore" button.
+- [ ] iOS needs a separate trial: it has another store and other rules.
 
-## Перед выпуском
+## Before release
 
-- [ ] В release нет подставного Billing и тегов Response Simulator.
-- [ ] Token не пишется в лог, в отчёты о сбоях и в аналитику.
-- [ ] Сборка со сжатием кода куплена и проверена целиком, а не только debug.
-- [ ] Пройден хотя бы случай 4 на сборке из Google Play.
+- [ ] The release build has no fake Billing and no Response Simulator tags.
+- [ ] The token is not written to logs, crash reports or analytics.
+- [ ] A build with code shrinking has gone through a whole purchase, not only a debug one.
+- [ ] At least case 4 has passed on a build from Google Play.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" font-family="Arial, Helvetica, 'Liberation Sans', sans-serif">
+<title>Six steps of a trial; the product is on sale only during step 4</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#57606a"/></marker></defs>
+<rect x="1" y="1" width="898" height="328" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<polyline points="740,130 740,157 160,157 160,183" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="580,225 608,225" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="290,225 318,225" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="580,90 608,90" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="290,90 318,90" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<g class="box"><rect x="30" y="50" width="260" height="80" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/><text x="160.0" y="86.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0a3069">0. Agree</text><text x="160.0" y="104.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#0a3069">who, what, until when</text></g>
+<g class="box"><rect x="320" y="50" width="260" height="80" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/><text x="450.0" y="86.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0a3069">1. Console</text><text x="450.0" y="104.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#0a3069">testers, draft product</text></g>
+<g class="box"><rect x="610" y="50" width="260" height="80" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/><text x="740.0" y="86.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0a3069">2. Server</text><text x="740.0" y="104.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#0a3069">check, grant, notify</text></g>
+<g class="box"><rect x="30" y="185" width="260" height="80" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/><text x="160.0" y="221.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0a3069">3. Phone</text><text x="160.0" y="239.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#0a3069">build, account</text></g>
+<g class="box"><rect x="320" y="185" width="260" height="80" rx="10" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/><text x="450.0" y="221.5" text-anchor="middle" font-size="15" font-weight="600" fill="#5c3d00">4. Cases</text><text x="450.0" y="239.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#5c3d00">product on, run the table</text></g>
+<g class="box"><rect x="610" y="185" width="260" height="80" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/><text x="740.0" y="221.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f4a20">5. Clean up</text><text x="740.0" y="239.5" text-anchor="middle" font-size="13.5" font-weight="400" fill="#0f4a20">product off, close orders</text></g>
+<text class="label" x="450" y="293" text-anchor="middle" font-size="13.5" font-weight="600" fill="#9a6700">Only here can the product be bought, by outsiders too</text>
+</svg>

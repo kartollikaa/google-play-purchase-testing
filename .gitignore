@@ -1,7 +1,8 @@
-# Личное и рабочее: дампы экрана, скриншоты, заполненные журналы
+# Private working files: screen dumps, screenshots, filled-in logs
 private/
 *.png
 *.jpg
+!docs/images/*.png
 *.xml
 *.log
 .env*

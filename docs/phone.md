@@ -1,12 +1,12 @@
-# Вести телефон с компьютера
+# Drive the phone from a computer
 
-Телефон настоящий, аккаунт тестировщика настоящий, а нажимает часто агент. Поэтому экран сначала читают, потом трогают.
+The phone is real, the tester's account is real, and often an agent does the tapping. So read the screen first and touch it second.
 
-## Подготовка
+## Preparation
 
-- [ ] USB debugging включён, `adb devices` показывает **одно** устройство. Если их несколько, указывайте `-s <serial>`, а serial в документы не пишите.
-- [ ] Записаны версии Android, Chrome, Google Play Store и приложения.
-- [ ] Проверено, откуда приложение: для установки из Google Play ожидается `installerPackageName=com.android.vending`.
+- [ ] USB debugging is on, and `adb devices` shows **one** device. If there are several, pass `-s <serial>`, and keep the serial out of documents.
+- [ ] The versions of Android, Chrome, Google Play Store and the app are written down.
+- [ ] You know where the app came from: for an install from Google Play, expect `installerPackageName=com.android.vending`.
 
   ```sh
   adb shell getprop ro.build.version.release
@@ -14,11 +14,11 @@
   adb shell dumpsys package com.example.app | grep -E 'versionName|installerPackageName'
   ```
 
-- [ ] Уведомления заглушены: чужое сообщение не должно попасть ни на снимок, ни под нажатие.
+- [ ] Notifications are muted: someone else's message must not end up in a screenshot or under a tap.
 
-## Читать экран
+## Read the screen
 
-Дерево доступности (accessibility tree) даёт тексты и координаты. Это надёжнее, чем узнавать кнопку на картинке.
+The accessibility tree gives you texts and coordinates. That is more reliable than recognising a button in a picture.
 
 ```sh
 mkdir -p private
@@ -26,57 +26,59 @@ adb exec-out uiautomator dump /dev/tty > private/screen.xml
 adb exec-out screencap -p > private/screen.png
 ```
 
-Команда [`screencap`](https://developer.android.com/tools/adb#screencap) описана у Google. Папка `private/` в этом репозитории исключена из git.
+Google documents the [`screencap`](https://developer.android.com/tools/adb#screencap) command. This repository keeps the `private/` folder out of git.
 
-- Координаты берите из свежего дерева. После каждого нажатия экран читают заново.
-- Дерево бывает пустым или старым, пока идёт анимация. Подождите и прочитайте снова, вслепую не нажимайте.
-- Экран может запретить снимки. Не обходите это, а попросите человека прочитать вслух.
+- Take coordinates from a fresh tree. Read the screen again after every tap.
+- The tree can be empty or stale while an animation runs. Wait and read again; do not tap blind.
+- A screen may forbid screenshots. Do not work around it; ask a person to read it out.
 
-## Проверка перед «Купить»
+## Check before tapping Buy
 
-[tools/pay_guard.py](../tools/pay_guard.py) читает дерево и отвечает «СТОП», если в окне Google Play хоть что-то не так:
+[tools/pay_guard.py](../tools/pay_guard.py) reads the tree and answers "STOP" if anything in the Google Play window is wrong:
 
-1. нет известного текста о тестовом заказе;
-2. нет нужной тестовой карты или рядом виден другой способ оплаты **из тех, что скрипт узнаёт**: английские названия тестовых карт, последние цифры карты, известные системы;
-3. открыт список с выбором;
-4. кнопки с точным названием нет, она не одна или недоступна.
+1. the known test order text is missing;
+2. the test card you need is missing, or another payment method **that the script recognises** is visible next to it: English names of test cards, last digits of a card, well-known payment systems;
+3. a list of choices is open;
+4. the button with the exact name is missing, disabled, or not the only one.
 
 ```sh
 python3 tools/pay_guard.py --card always-approves --button '1-tap buy'
 ```
 
-**Скрипт не нажимает.** Он ловит явную ошибку, но не знает, какой способ оплаты выбран, и узнаёт не все: оплату через оператора связи или название на другом языке он пропустит.
-Дерево выбора не обещает, а экран может смениться сразу
-после чтения. Поэтому после ответа «Сошлось»:
+![The script stops on a real card and on a missing test order notice](images/pay-guard.png)
 
-- [ ] сделать свежий снимок и **своими глазами** прочитать текст о тестовом заказе и название карты **в строке выбранного способа оплаты**;
-- [ ] сразу нажать, ничего не трогая между снимком и нажатием. Что-то изменилось — начать проверку заново.
+**The script does not tap.** It catches an obvious mistake, but it does not know which payment method is selected and does not recognise all of them: it will miss carrier billing or a name in another language.
+The tree does not promise to show the selection, and the screen can change
+right after it is read. So after the answer "Matches":
 
-Ещё два условия:
+- [ ] take a fresh screenshot and read **with your own eyes** the test order text and the card name **in the row of the selected payment method**;
+- [ ] tap right away, touching nothing between the screenshot and the tap. If anything changed, start the check over.
 
-- [ ] Тексты в начале скрипта сверены с вашим экраном. Там английские названия; для другого языка допишите свои, увидев их в окне **с картой, которая всегда отклоняет**.
-  Не вносите туда названия настоящих карт и обычных окон.
-- [ ] До первой оплаты видно, что скрипт умеет отказать: спросите его про другую карту.
+Two more conditions:
 
-Скрипт проверен на [выдуманных экранах](../tools/test_pay_guard.py), на телефоне его ещё не запускали. Это второй замок, первый — License testing. Пока идёт оплата, телефон больше никто не трогает.
+- [ ] The texts at the top of the script have been compared with your screen. They are in English; for another language add your own, once you have seen them in the window **with the card that always declines**.
+  Do not add names of real cards or texts from ordinary windows.
+- [ ] Before the first payment you have seen that the script can refuse: ask it about a different card.
 
-## Что остаётся человеку
+The script has been tested on [made-up screens](../tools/test_pay_guard.py) and has not been run on a phone yet. It is the second lock; the first is License testing. While a payment is under way, nobody else touches the phone.
 
-- Пароль, отпечаток, код из сообщения. Скрипт и агент их не вводят и не просят прислать в чат.
-- Добавление, удаление и выбор настоящих способов оплаты. Агент их не касается.
-- Решение продолжать, если окно выглядит не так, как ожидали.
+## What stays with a person
 
-## Оборвать связь (случай 14)
+- The password, the fingerprint, a code from a message. The script and the agent do not enter them and do not ask for them in a chat.
+- Adding, removing and choosing real payment methods. The agent does not touch them.
+- The decision to go on if the window does not look as expected.
 
-- [ ] Запишите, в какой момент оборвали: до нажатия «Купить», после него, после ответа Google.
-- [ ] Убить приложение: `adb shell am force-stop com.example.app`. Страницу TWA показывает Chrome, поэтому для TWA — `adb shell am force-stop com.android.chrome`.
-- [ ] Сеть отключайте на телефоне и **верните обратно**: шаг отмены запишите заранее.
-- [ ] Для «сервер недоступен» проще на время пробы научить сервер отвечать ошибкой одному аккаунту из allow-list.
+## Break the connection (case 14)
 
-## Снимки и логи
+- [ ] Write down when you broke it: before tapping Buy, after it, after Google's answer.
+- [ ] Kill the app: `adb shell am force-stop com.example.app`. A TWA page is shown by Chrome, so for a TWA use `adb shell am force-stop com.android.chrome`.
+- [ ] Turn the network off on the phone and **turn it back on**: write down the undo step in advance.
+- [ ] For "the server is down", it is easier to make the server return an error to one allow-listed account for the length of the trial.
 
-На экране оплаты и в заказах видны почта, настоящие карты, адреса, номера заказов. Поэтому:
+## Screenshots and logs
 
-- снимки, дампы и сырой logcat — только в закрытой папке, удалить после пробы;
-- в журнал идёт пересказ: «окно: отказ карты, кнопка Got it»;
-- если снимок необходим, вырежьте нужный кусок, а не закрашивайте лишнее.
+The payment screen and the orders show email addresses, real cards, postal addresses and order numbers. So:
+
+- screenshots, dumps and raw logcat stay in a private folder and are deleted after the trial;
+- the log gets a retelling: "window: card declined, Got it button";
+- if you must have a screenshot, crop the part you need instead of painting over the rest.
