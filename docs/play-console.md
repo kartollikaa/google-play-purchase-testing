@@ -99,7 +99,7 @@ A slow payment may have started before you turned the product off, so the server
 Manage account → **Play apps order management** ([help](https://support.google.com/googleplay/android-developer/answer/2741495?hl=en)). This is where you see the order state
 and issue refunds. There are two kinds of refund, and the difference matters:
 
-| Refund through the API | Money | Right to the product | Notification |
+| Refund through the API | Money | Product | Notification |
 |---|---|---|---|
 | [`orders.refund`](https://developers.google.com/android-publisher/api-ref/rest/v3/orders/refund) with `revoke=true` | Returned | Revoked | `VoidedPurchaseNotification` [arrives](https://developer.android.com/google/play/billing/integrate#rejected-purchases) |
 | Without `revoke` | Returned | **Stays** | [Does not arrive](https://developer.android.com/google/play/billing/integrate#rejected-purchases) |

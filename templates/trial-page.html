@@ -7,9 +7,9 @@
 </head>
 <body>
 <h1>Purchase trial</h1>
-<p>This page grants nothing and consumes nothing. Before paying, read the Google window: a test order and a test card.</p>
+<p>This page grants nothing and consumes nothing. Buy unlocks after the price and the purchase list were read. Before paying, read the Google window: a test order and a test card.</p>
 <p><button id="details">getDetails</button> <button id="list">listPurchases</button></p>
-<p><button id="buy">Buy</button> <button id="copy">Copy answers</button></p>
+<p><button id="buy" disabled>Buy</button> <button id="recover">Send unfinished to the server</button> <button id="copy">Copy safe summary</button></p>
 <pre id="answers" style="white-space: pre-wrap"></pre>
 <script>
 'use strict';
@@ -19,6 +19,8 @@ const SERVER = ''; // your endpoint, for example '/trial/purchases'; empty means
 const PLAY = 'https://play.google.com/billing';
 const el = (id) => document.getElementById(id);
 const tokens = [];
+const summary = [];
+const ready = { price: false, list: false };
 
 function hide(token) {
   let index = tokens.indexOf(token);
@@ -36,14 +38,38 @@ function print(title, value) {
   el('answers').prepend(`${new Date().toISOString()} ${title}\n${text}\n\n`);
 }
 
-async function call(title, work) {
+// The screen shows raw answers. Only fields listed in `safe` get into the copied summary.
+function note(title, text) {
+  summary.unshift(`${new Date().toISOString()} ${title}: ${text}`);
+}
+
+async function call(title, work, safe = () => 'answered') {
   print(`${title}: start`, null);
   try {
-    print(title, await work());
+    const value = await work();
+    print(title, value);
+    note(title, safe(value));
   } catch (error) {
     print(`${title}: failed`, { name: error.name, message: error.message });
+    const reason = /clientAppUnavailable|RESULT_CANCELED/.exec(error.message)?.[0] ?? '';
+    note(title, `failed, ${error.name} ${reason}`.trim());
   }
 }
+
+async function check(part, title, work, safe) {
+  ready[part] = false;
+  el('buy').disabled = true;
+  await call(title, async () => {
+    const value = await work();
+    ready[part] = true;
+    return value;
+  }, safe);
+  el('buy').disabled = !(ready.price && ready.list);
+}
+
+const STATES = ['PENDING', 'PURCHASED', 'CANCELLED'];
+const serverSummary = ({ status, body }) => `HTTP ${Number(status)}, state ${
+  STATES.includes(body?.state) ? body.state : 'unknown'}, granted ${body?.granted === true}`;
 
 async function tellServer(purchaseToken) {
   if (!SERVER) return;
@@ -54,7 +80,7 @@ async function tellServer(purchaseToken) {
       body: JSON.stringify({ productId: PRODUCT, purchaseToken }),
     });
     return { status: answer.status, body: await answer.json().catch(() => 'not JSON') };
-  });
+  }, serverSummary);
 }
 
 async function play() {
@@ -68,22 +94,29 @@ const request = () => new PaymentRequest(
   { total: { label: 'Total', amount: { currency: 'USD', value: '0' } } },
 );
 
-el('details').onclick = () => call('getDetails', async () => (await play()).getDetails([PRODUCT]));
-el('list').onclick = () => call('listPurchases', async () => {
-  const purchases = await (await play()).listPurchases();
-  print('owned', purchases);
-  for (const purchase of purchases) if (purchase.itemId === PRODUCT) await tellServer(purchase.purchaseToken);
-  return `${purchases.length} in the list`;
-});
+el('details').onclick = () => check('price', 'getDetails', async () => {
+  const products = await (await play()).getDetails([PRODUCT]);
+  if (!products.some((item) => item.itemId === PRODUCT && item.price?.value)) throw new Error('no price for the product');
+  return products;
+}, () => 'price read');
+el('list').onclick = () => check('list', 'listPurchases', async () => (await play()).listPurchases(),
+  (purchases) => `${purchases.length} in the list`);
+// The list can hold real purchases too: the server must refuse any without testPurchaseContext.
+el('recover').onclick = () => call('recover', async () => {
+  const purchases = (await (await play()).listPurchases()).filter((purchase) => purchase.itemId === PRODUCT);
+  for (const purchase of purchases) await tellServer(purchase.purchaseToken);
+  return purchases.length;
+}, (count) => `${count} sent`);
 el('buy').onclick = () => call('show', async () => {
+  if (!ready.price || !ready.list) throw new Error('read the price and the purchase list first');
   if (SERVER && !ACCOUNT) throw new Error('ACCOUNT is empty: the server cannot tell the buyer');
   const response = await request().show();
   print('response: token is NOT a payment, ask the server', response.details);
   await tellServer(response.details.purchaseToken);
   await response.complete('unknown'); // only the server knows the outcome
   return 'window closed';
-});
-el('copy').onclick = () => navigator.clipboard.writeText(el('answers').textContent);
+}, () => 'token came, not a payment');
+el('copy').onclick = () => navigator.clipboard.writeText(summary.join('\n'));
 call('canMakePayment', () => request().canMakePayment());
 </script>
 </body>

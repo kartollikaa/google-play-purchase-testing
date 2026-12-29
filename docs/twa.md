@@ -55,7 +55,7 @@ The price of this fix: the app will start opening every link to the site. If you
 - [ ] **The Chrome log.** Repeat the error and read the log first: the page does not know the reason.
 
   ```sh
-  adb logcat -v time | grep -iE 'DigitalGoods|TWAClient|TWAConnectionPool|TrustedWebActivity|OriginVerifier|digital_asset_links'
+  adb logcat -d -v time | grep -iE 'DigitalGoods|TWAClient|TWAConnectionPool|TrustedWebActivity|OriginVerifier|digital_asset_links'
   ```
 
   | In the log | Where to start |
@@ -124,7 +124,10 @@ In addition to the [common table](cases.md#the-table). All of these are expectat
 In diagnostics mode a paid purchase is refunded by itself **only if nobody has acknowledged it**. An empty `SERVER` does not stop RTDN: a server that subscribes to them can grant and consume the purchase without the page.
 Before the trial, find out whether there is such a handler, and route test purchases to a [separate topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
 
-In the second mode the page sends the token from the payment response and from `listPurchases()` to the server and prints its answer. Without that the server would not learn about a pending purchase: RTDN for a one-time purchase
+**Buy** unlocks only after `getDetails` returned a price and `listPurchases` answered. **Send unfinished to the server** passes purchases from the list, for cases 7 and 9. **Copy safe summary** copies only times, states and codes;
+the screen itself shows raw answers, so do not paste it.
+
+In the second mode the page sends the token from the payment response to the server and prints its answer. Without that the server would not learn about a pending purchase: RTDN for a one-time purchase
 [arrives when it is paid](https://developer.android.com/google/play/billing/integrate#pending).
 
 Replace `credits_pack` and put the page behind an allow-list:
@@ -132,7 +135,8 @@ Replace `credits_pack` and put the page behind an allow-list:
 - [ ] the check runs on the server, by account; everyone else and signed-out requests get a 404, not a 403, so as not to reveal that the page exists;
 - [ ] the headers `Cache-Control: no-store` and `X-Robots-Tag: noindex` are set;
 - [ ] if CSP forbids inline scripts, move the script to a file behind the same check;
-- [ ] the `SERVER` endpoint accepts `{ productId, purchaseToken }` only from a signed-in person on the allow-list, does not log the token and answers without it;
+- [ ] the `SERVER` endpoint accepts `{ productId, purchaseToken }` only from a signed-in person on the allow-list, does not log the token and answers `{ state, granted }` without it;
+- [ ] **before changing anything, `SERVER` asks Google and refuses a purchase without `testPurchaseContext` of type `TEST`:** the purchase list can hold a real earlier purchase of the same product, and that one belongs to your normal handler;
 - [ ] before the product is turned on, a [test RTDN](https://developer.android.com/google/play/billing/getting-ready#verify-rtdn) has reached the server;
 - [ ] the server fills in `ACCOUNT`: it is the `obfuscatedAccountId` of the signed-in person ([why](server.md#what-the-server-must-do)). Android Browser Helper passes it to Google **[Code]**
   in the [current version](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/MethodData.java); check in the Developer API answer that it arrived;

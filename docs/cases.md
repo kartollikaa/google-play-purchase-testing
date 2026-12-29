@@ -11,7 +11,7 @@ the names in the window may differ slightly ("Test card…" or "Test instrument�
 
 <img src="images/google-test-cards.png" width="380" alt="Google Play payment methods with four test cards">
 
-<sub>Screenshot from [Google's documentation](https://developer.android.com/google/play/billing/test/one-time), [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).</sub>
+<sub>[Original](https://developer.android.com/google/play/billing/test/one-time), Android Open Source Project, [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). [Credits](../README.md#license).</sub>
 
 | Card | What it is for |
 |---|---|
@@ -44,7 +44,7 @@ So the server decides. What it has to be able to do is in [server.md](server.md)
 | 2 | **Close the window** without paying | any | Android: [`USER_CANCELED`](https://developer.android.com/google/play/billing/errors). Web: [`AbortError`](https://www.w3.org/TR/payment-request/#user-aborts-the-payment-request-algorithm). **[Observed]** TWA: "Payment app returned RESULT_CANCELED code…" | Grant nothing |
 | 3 | **Card declined** | always declines | No product. **[Observed]** The window said "Error, Declined by always denied test instrument" with a "Got it" button; the page got **the same** `AbortError` as in case 2; there was no order in the console | Grant nothing |
 | 4 | **Success** | always approves | A token; `PURCHASED`. The purchase is in the list before consume and gone after it | Grant once, consume |
-| 5 | **Buy again after consume** | always approves | [The new purchase goes through](https://developer.android.com/google/play/billing/test/one-time) with a different token | Grant a second time |
+| 5 | **Buy again after consume** | always approves | [The new purchase goes through](https://developer.android.com/google/play/billing/test/one-time) with a different token | Grant the new purchase |
 | 6 | **Buy again without consume** ([how to hold it back](#how-to-hold-back-consume)); finish within 3 minutes | always approves | Android: [`ITEM_ALREADY_OWNED`](https://developer.android.com/google/play/billing/errors). Web: an error | Finish the old purchase, do not invent a second one |
 | 7 | **Paid, not consumed, restart**; finish within 3 minutes | always approves | The purchase list [returns it](https://developer.android.com/google/play/billing/integrate#process) with the same token | Find it by token and finish it |
 | 8 | **Do not acknowledge for more than 3 minutes** | always approves | [A refund and an email to the tester](https://developer.android.com/google/play/billing/test/one-time), a refund in the orders. Second run: grant but do not acknowledge | Not granted: nothing; granted: revoke |
@@ -52,11 +52,11 @@ So the server decides. What it has to be able to do is in [server.md](server.md)
 | 10 | **Slow card, then declined.** Restart while it waits and after | slow, declines | First `PENDING`, then cancelled; RTDN [`ONE_TIME_PRODUCT_CANCELED`](https://developer.android.com/google/play/billing/lifecycle/one-time) | Never grant |
 | 11 | **Ask your own server to grant the product while the payment is pending** | slow, approves | The server refuses. Do not try consume at Google itself: acknowledging a pending purchase is [not allowed](https://developer.android.com/google/play/billing/integrate#pending) | Do not grant and do not call consume |
 | 12 | **Payment dispute** | approves then charges back | [`PendingRefundReviewNotification`](https://developer.android.com/google/play/billing/test/one-time) soon after the purchase. This is a **request for review**, not a refund: [you are asked to answer within 24 hours](https://developer.android.com/google/play/billing/rtdn-reference) | Do not revoke on the request; revoke once when the refund is confirmed |
-| 13 | **Refund by the owner**, with and without revoke: two separate purchases. Make sure the order is a test one first | always approves | [Different consequences](play-console.md#5-orders) | With revoke: take it back once; without: nobody will tell it |
+| 13 | **Refund by the owner**, with and without revoke: two separate purchases. Make sure the order is a test one first | always approves | [Different consequences](play-console.md#5-orders) | With revoke: take it back once; without: no notification comes, `refundableQuantity` shows it |
 | 14 | **The network drops or the app is killed** between the payment and the response | always approves | On the next start the purchase [is in the list](https://developer.android.com/google/play/billing/integrate#process), unless the server has already consumed it | Grant once, whether it heard from the phone or from RTDN |
 | 15 | **The same token twice**: at once from the client and from RTDN; after consume; after a lost response; after a revoke | — | — | One grant; after a revoke, none |
 | 16 | **Another account of your service** on the same phone | always approves | The purchase belongs to the Google account, so Play shows it to both **[Assumed]** | Do not give away someone else's purchase: check the buyer |
-| 17 | **A real token that belongs to someone else; and a made-up one** | — | Google confirms the first and rejects the second | Grant for neither. Catching the first is your job |
+| 17 | **A real token that belongs to someone else; and a made-up one** | — | Google confirms the first and rejects the second | Grant for neither. Your server must detect the first and refuse it without a refund |
 | 18 | **A permanent product** (non-consumable), if you sell one: buy, reinstall the app, buy again | always approves | After the reinstall it is [in the list](https://developer.android.com/google/play/billing/integrate#process), and a second purchase [does not go through](https://developer.android.com/google/play/billing/test/one-time#non-consumable). To repeat the trial, refund with revoke | Acknowledge, not consume; restore the right after a reinstall |
 
 Cases 6 and 7 race the clock: you have three minutes for everything. Prepare the next step before you pay. In case 9 the same three minutes start when the slow card pays:

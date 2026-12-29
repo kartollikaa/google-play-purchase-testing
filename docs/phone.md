@@ -20,13 +20,15 @@ The phone is real, the tester's account is real, and often an agent does the tap
 
 The accessibility tree gives you texts and coordinates. That is more reliable than recognising a button in a picture.
 
+Keep the files out of git. This repository ignores the `private/` folder; in another project use a folder outside it, or check first that `git check-ignore private/` prints the name.
+
 ```sh
 mkdir -p private
 adb exec-out uiautomator dump /dev/tty > private/screen.xml
 adb exec-out screencap -p > private/screen.png
 ```
 
-Google documents the [`screencap`](https://developer.android.com/tools/adb#screencap) command. This repository keeps the `private/` folder out of git.
+Google documents the [`screencap`](https://developer.android.com/tools/adb#screencap) command.
 
 - Take coordinates from a fresh tree. Read the screen again after every tap.
 - The tree can be empty or stale while an animation runs. Wait and read again; do not tap blind.
@@ -80,5 +82,5 @@ The script has been tested on [made-up screens](../tools/test_pay_guard.py) and 
 The payment screen and the orders show email addresses, real cards, postal addresses and order numbers. So:
 
 - screenshots, dumps and raw logcat stay in a private folder and are deleted after the trial;
-- the log gets a retelling: "window: card declined, Got it button";
+- describe the screen in words in the log: "window: card declined, Got it button";
 - if you must have a screenshot, crop the part you need instead of painting over the rest.

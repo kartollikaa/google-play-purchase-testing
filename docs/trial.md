@@ -32,8 +32,8 @@ how to undo it.
 - [ ] The account owner knows that a product with a price may become visible in the store, and agrees ([why](play-console.md#what-outsiders-can-see)).
 - [ ] **The owner has separately agreed to turning the product on:** while it is on, outsiders can buy it for real money too
   ([why](play-console.md#4-turn-the-product-on-and-off)). It is safer to run the trial while the app exists only in Internal testing.
-- [ ] It is settled who does what. **Only the owner:** accepting terms, the payments profile, the tax category, the trader declaration,
-  the price, the start of public sales, the password and fingerprint. **An agent, following the agreed plan:** the product draft, countries, turning it on for the trial, the phone, the log, the clean-up.
+- [ ] It is settled who does what: the owner, a person at the phone, and an agent have [different limits](../AGENTS.md#limits-during-a-trial). The plan names every action an agent may take.
+- [ ] The trial uses **its own new product**. If the app already sells something, that product is not touched.
 - [ ] The case table is filled in before the trial: the common cases and [those of your platform](platforms.md#what-this-means-for-the-trial), with steps and expectations. Results go in right after each case.
 - [ ] There is a switch-off deadline and a person who will turn the product off if the trial breaks down.
 
@@ -67,14 +67,14 @@ Details: [docs/phone.md](phone.md).
   but a trial on a build from Play also checks the signature, and for a TWA that [makes all the difference](twa.md#check-in-this-order).
 - [ ] You know which account will pay. If there are several, Play takes the one that [downloaded the app](https://developer.android.com/google/play/billing/test/setup#license-testers),
   and if none did, the first one on the phone. Before the first payment, expand the Google window and see whose account it is.
-- [ ] The purchase list answers without an error. There is no price yet: a Draft [is not returned](https://support.google.com/googleplay/android-developer/answer/16430488?hl=en) to the app.
+- [ ] The purchase list answers without an error. Only read it: it can hold real earlier purchases, and the trial server must refuse any purchase without `testPurchaseContext`. There is no price yet: a Draft [is not returned](https://support.google.com/googleplay/android-developer/answer/16430488?hl=en) to the app.
 
 ### 4. Turn the product on and go through the cases
 
 - [ ] The switch-off reminder is **already set**. Only then is the purchase option activated and the time written down.
 - [ ] The price can be read. It may take a while to appear; if it is not there by the time you set, turn the product off and investigate without hurry.
   Do not pay without a price and a purchase list, even if the payment window opens.
-- [ ] If anything goes wrong, **turn the product off first**, then look for the cause.
+- [ ] If anything goes wrong, **turn the trial product off first**, then look for the cause.
 - [ ] **Before every payment** the Google window has been read. Go on only if both are true:
   1. it says that this is a test order and no money will be taken ("This is a test order, you will not be charged"; the exact text depends on language and version);
   2. the selected card is the very test card this case needs.

@@ -9,7 +9,7 @@ The rest of the guide is about one-time products. Preparation, test cards and th
 | State on the server | `purchases.productsv2` | [`purchases.subscriptionsv2.get`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2) |
 | Finishing | Consume or acknowledge | [`purchases.subscriptions.acknowledge`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptions/acknowledge); there is no consume |
 | What to acknowledge | Every purchase | Auto-renewing: [the first purchase and a plan change](https://developer.android.com/google/play/billing/lifecycle/subscriptions), renewals need none. Prepaid: the first purchase **and every top-up** |
-| The right lasts | Until consume, or forever | Until `lineItems[].expiryTime`, and that time changes |
+| Access lasts | Until consume, or forever | Until `lineItems[].expiryTime`, and that time changes |
 | Events after the purchase | A refund | Renewal, cancellation, payment problem, pause, plan change, refund |
 | Refuse and return the money | `orders.refund` with `revoke=true` | [`purchases.subscriptionsv2.revoke`](https://developer.android.com/google/play/billing/integrate#rejected-purchases) |
 
@@ -33,7 +33,7 @@ For a license tester a subscription [renews at most six times](https://developer
 
 You do not have to wait: Play Billing Lab [moves the subscription](https://developer.android.com/google/play/billing/test/subscriptions#subscription-state-transition) to renewal, grace period or account hold at a tap. Acknowledge it first.
 
-## States and the right to access
+## States and access
 
 In the answer every name starts with `SUBSCRIPTION_STATE_`. The meanings are [at Google](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2). Besides the state, check that `lineItems` has **your** product and that its `expiryTime` has not passed.
 
@@ -85,6 +85,8 @@ For a tester the "resubscribe" and "pause" buttons are [always on](https://devel
 Turning a base plan off only stops new purchases. Subscriptions already bought [keep renewing until they are cancelled](https://support.google.com/googleplay/android-developer/answer/140504?hl=en).
 
 - [ ] All offers and base plans turned on for the trial are off; the page has been reloaded.
-- [ ] Every test subscription is cancelled in Google Play or revoked from the server.
+- [ ] Every **auto-renewing** test subscription is cancelled in Google Play or revoked from the server.
 - [ ] Each one is checked with `purchases.subscriptionsv2.get`: `CANCELED` or `EXPIRED`. "It will end by itself" is not a check.
+- [ ] A **prepaid** plan does not renew and [cannot be cancelled](https://developer.android.com/google/play/billing/lifecycle/subscriptions). Wait for `EXPIRED`, or revoke it if the plan for the trial allows that.
+- [ ] After a cancelled plan change, the previous subscription is checked as well: it may still be active.
 - [ ] There are no subscriptions by outsiders in the orders. If there are, the owner decides: that person will keep paying.

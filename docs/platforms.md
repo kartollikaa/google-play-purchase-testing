@@ -61,12 +61,12 @@ native code runs the purchase and the page asks for it through a bridge. A bridg
 
 ## One product in the app and on the website
 
-A person bought in the app and opened the website: the right must be there too. So **your server** stores the right, tied to your account, and Google Play is only one of the payment sources.
+A person bought in the app and opened the website: the product must be there too. So **your server** stores what the person owns, linked to their account in your service, and Google Play is only one of the payment sources.
 
 | Check | Expectation |
 |---|---|
-| Bought in the app, opened the site in a browser | The right is there, no offer to pay a second time |
+| Bought in the app, opened the site in a browser | The product is there, no offer to pay a second time |
 | Opened the same site in ordinary Chrome | There is [no payment through Google Play](https://developers.google.com/chromeos/app-development/publish/pwa-play-billing). The page shows another way or says where to buy, and does not crash |
-| Bought on the site through another provider, opened the app | The right is there, although Google's purchase list is empty |
-| Refunded in Google Play **with revoke** | The right is gone on the site too, unless another valid purchase gives it. [A refund without revoke](play-console.md) does not take the right away by itself |
-| Signed out and signed in with another account | Someone else's right is not visible |
+| Bought on the site through another provider, opened the app | The product is there, although Google's purchase list is empty |
+| Refunded in Google Play **with revoke** | The product is gone on the site too, unless another valid purchase gives it. [A refund without revoke](play-console.md#5-orders) does not take it away by itself |
+| Signed out and signed in with another account | Someone else's product is not visible |

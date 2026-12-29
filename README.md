@@ -54,8 +54,8 @@ This guide has a [table of 18 common cases](docs/cases.md#the-table), with what 
 
 1. **The person taps Buy**, and Google Play shows its own window. Your code does not see what happens inside.
 2. **The client gets a token**, or an error if the window was closed or the card declined. A token only means that a purchase has started.
-3. **The client sends the token to your server.** The server can also hear about the purchase from Google, through RTDN notifications.
-4. **The server asks Google for the state.** `PENDING` means wait, `CANCELLED` means grant nothing, `PURCHASED` means grant the product, once.
+3. **The client sends the token to your server.** The server can also hear about the purchase from Google, through RTDN (real-time developer notifications).
+4. **The server asks Google for the state.** `PENDING` means wait, `CANCELLED` means grant nothing, or take back what was granted, `PURCHASED` means grant the product, once.
 5. **The purchase is finished**: consume for a product that can be bought again, acknowledge for a permanent one. Otherwise Google returns the money after three days, and for a tester [after three minutes](https://developer.android.com/google/play/billing/test/one-time).
 
 The mechanism with its states and failures is in [how-it-works.md](docs/how-it-works.md). The full algorithm, protection against a double grant, and refunds are in [server.md](docs/server.md).
@@ -119,7 +119,7 @@ The checklists for all the steps are in [trial.md](docs/trial.md).
 <img src="docs/images/google-response-simulator.png" width="250" alt="Response simulator: choose a response code for each Billing Library call">
 </p>
 
-<sub>Screenshots from Google's documentation: [test cards](https://developer.android.com/google/play/billing/test/one-time), [Play Billing Lab](https://developer.android.com/google/play/billing/test/setup), [Response Simulator](https://developer.android.com/google/play/billing/test-response-codes). [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), some resized. Your screens may look different.</sub>
+<sub>Originals: [test cards](https://developer.android.com/google/play/billing/test/one-time), [Play Billing Lab](https://developer.android.com/google/play/billing/test/setup), [Response Simulator](https://developer.android.com/google/play/billing/test-response-codes). [Credits](#license). Your screens may look different; the chargeback card is not in the first picture.</sub>
 
 ## Which cases to run
 
@@ -140,7 +140,7 @@ Then run the [whole table](docs/cases.md#the-table) and the cases of your platfo
 
 ## When something goes wrong
 
-If the product is on, **turn it off first**, then look for the cause.
+During a trial, **turn the trial product off first**, then look for the cause. Never turn off a product that was already on sale: ask its owner.
 
 | What you see | Where to look |
 |---|---|
@@ -158,7 +158,7 @@ Take what you need:
 
 - **[Trial log](templates/trial-log.md)**: consent, changes and how to undo them, the case table, the clean-up. Keep the filled-in one private.
 - **[PlayBilling.kt](templates/PlayBilling.kt)**: a Kotlin skeleton for buying a one-time product, behind an interface that is easy to fake in tests.
-- **[Trial page](templates/trial-page.html)** for a TWA: calls the APIs, prints the answers with times and hides the token.
+- **[Trial page](templates/trial-page.html)** for a TWA: calls the APIs, prints the answers with times, hides the token and copies only a safe summary.
 - **[pay_guard.py](tools/pay_guard.py)**: reads the payment window over `adb` and says STOP if it is not a test order. It never taps, and it [does not replace your own eyes](docs/phone.md#check-before-tapping-buy).
 
 <img src="docs/images/pay-guard.png" width="720" alt="pay_guard.py stops when a real card is visible or the test order notice is missing, and passes a test order with a test card">
@@ -210,4 +210,12 @@ Found a mistake, or saw something else on your phone? Open an issue. Do not atta
 
 ## License
 
-[MIT](LICENSE) for the text, code and diagrams. The three `docs/images/google-*.png` screenshots come from [Android Developers](https://developer.android.com/license) and stay under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). Google Play is a trademark of Google LLC.
+[MIT](LICENSE) for the text, code and diagrams, but not for three screenshots from Android Developers:
+
+| File | Original | Changes |
+|---|---|---|
+| `docs/images/google-test-cards.png` | [Test one-time products](https://developer.android.com/google/play/billing/test/one-time), figure 2 | none, saved again |
+| `docs/images/google-billing-lab.png` | [Set up testing](https://developer.android.com/google/play/billing/test/setup), figure 2 | made smaller |
+| `docs/images/google-response-simulator.png` | [Test response codes](https://developer.android.com/google/play/billing/test-response-codes), figure 2 | made smaller |
+
+Portions of this page are reproduced from work created and shared by the [Android Open Source Project](https://source.android.com/) and used according to terms described in the [Creative Commons 2.5 Attribution License](https://creativecommons.org/licenses/by/2.5/). We rely on the site's general [content license](https://developer.android.com/license); those pages name no separate license for the pictures. Google Play is a trademark of Google LLC.

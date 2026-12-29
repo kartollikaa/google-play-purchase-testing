@@ -21,11 +21,16 @@ interface Store {
     /** false means "could not ask", not "no purchases". The purchases themselves arrive in [Events]. */
     fun refresh(onDone: (Boolean) -> Unit = {})
 
+    /** What the screen shows and what [buy] sells: the same object, so the price cannot be mixed up. */
+    interface Offer {
+        val price: String
+    }
+
     /** Call every time the sales screen opens. null means there is no price: do not show the Buy button. */
-    fun loadPrice(onPrice: (String?) -> Unit)
+    fun loadOffer(onOffer: (Offer?) -> Unit)
 
     /** true means "the window opened", not "bought": the outcome arrives in [Events]. */
-    fun buy(activity: Activity, obfuscatedAccountId: String): Boolean
+    fun buy(activity: Activity, offer: Offer, obfuscatedAccountId: String): Boolean
 
     interface Events {
         /** Can arrive several times, also without a tap on Buy. Send the token to the server. */
@@ -43,10 +48,12 @@ interface Store {
 class PlayBilling(context: Context, private val productId: String, private val events: Store.Events) : Store {
     private enum class Connection { NONE, CONNECTING, READY }
 
+    private class PlayOffer(override val price: String, val details: ProductDetails) : Store.Offer
+
     private val main = Handler(Looper.getMainLooper())
     private var connection = Connection.NONE
     private val waiting = mutableListOf<(Boolean) -> Unit>()
-    private var product: ProductDetails? = null
+    private var attempt = 0
 
     private val client = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases -> main.post { onUpdated(result, purchases.orEmpty()) } }
@@ -66,10 +73,9 @@ class PlayBilling(context: Context, private val productId: String, private val e
         }
     }
 
-    override fun loadPrice(onPrice: (String?) -> Unit) {
-        product = null
+    override fun loadOffer(onOffer: (Store.Offer?) -> Unit) {
         whenConnected { connected ->
-            if (!connected) return@whenConnected onPrice(null)
+            if (!connected) return@whenConnected onOffer(null)
             val wanted = QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(productId)
                 .setProductType(ProductType.INAPP)
@@ -78,16 +84,16 @@ class PlayBilling(context: Context, private val productId: String, private val e
             client.queryProductDetailsAsync(params) { result, found ->
                 main.post {
                     val ok = result.responseCode == BillingResponseCode.OK
-                    // No price means no product: buy() does nothing unless a price was shown.
-                    product = found.productDetailsList.firstOrNull { ok && it.oneTimePurchaseOfferDetails != null }
-                    onPrice(product?.oneTimePurchaseOfferDetails?.formattedPrice)
+                    val details = found.productDetailsList.firstOrNull { ok }
+                    val price = details?.oneTimePurchaseOfferDetails?.formattedPrice
+                    onOffer(if (details != null && price != null) PlayOffer(price, details) else null)
                 }
             }
         }
     }
 
-    override fun buy(activity: Activity, obfuscatedAccountId: String): Boolean {
-        val details = product ?: return false
+    override fun buy(activity: Activity, offer: Store.Offer, obfuscatedAccountId: String): Boolean {
+        val details = (offer as? PlayOffer)?.details ?: return false
         val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details).build()
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(item))
@@ -102,28 +108,26 @@ class PlayBilling(context: Context, private val productId: String, private val e
         waiting += action
         if (connection == Connection.CONNECTING) return
         connection = Connection.CONNECTING
+        val current = ++attempt
         client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
-                main.post {
-                    val ok = result.responseCode == BillingResponseCode.OK
-                    connection = if (ok) Connection.READY else Connection.NONE
-                    val actions = waiting.toList()
-                    waiting.clear()
-                    actions.forEach { it(ok) }
-                }
+                main.post { finishConnecting(current, result.responseCode == BillingResponseCode.OK) }
             }
 
             // The library restores a ready connection by itself. If it broke before that, release those who wait.
             override fun onBillingServiceDisconnected() {
-                main.post {
-                    if (connection != Connection.CONNECTING) return@post
-                    connection = Connection.NONE
-                    val actions = waiting.toList()
-                    waiting.clear()
-                    actions.forEach { it(false) }
-                }
+                main.post { finishConnecting(current, false) }
             }
         })
+    }
+
+    /** A late answer to an earlier attempt must not finish the current one. */
+    private fun finishConnecting(finished: Int, ok: Boolean) {
+        if (finished != attempt || connection != Connection.CONNECTING) return
+        connection = if (ok) Connection.READY else Connection.NONE
+        val actions = waiting.toList()
+        waiting.clear()
+        actions.forEach { it(ok) }
     }
 
     private fun onUpdated(result: BillingResult, purchases: List<Purchase>) {

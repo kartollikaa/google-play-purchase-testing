@@ -86,7 +86,7 @@ A network failure at Google will not happen on request, so there is a [Response 
 
 <img src="images/google-response-simulator.png" width="250" alt="Response simulator: choose a response code for each Billing Library call">
 
-<sub>Screenshot from [Google's documentation](https://developer.android.com/google/play/billing/test-response-codes), [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), resized.</sub>
+<sub>[Original](https://developer.android.com/google/play/billing/test-response-codes), Android Open Source Project, [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). [Credits](../README.md#license).</sub>
 
 - [ ] Two tags are added to the manifest of a **separate test build**:
 
@@ -111,6 +111,7 @@ Hide the library behind an interface (`Store` in the skeleton) and plug in your 
 - [ ] `PENDING` → no product, the screen says "waiting for payment"; then `PURCHASED` → the product appears;
 - [ ] a request made before the connection is ready → runs after it, and on failure the screen is told;
 - [ ] "no purchases" and "could not ask" are different screens;
+- [ ] two price requests answered in reverse order → the person buys exactly the offer they see;
 - [ ] the outcome arrives when the purchase screen is already closed;
 - [ ] while one product is being bought, an old pending purchase arrives: they are not mixed up;
 - [ ] start with an unfinished purchase → it is finished without human action;
@@ -138,7 +139,7 @@ The library does not promise to deliver a purchase exactly once. So count **gran
 |---|---|---|
 | N1 | Rotate the screen or switch the theme while the payment window is open | One of the three outcomes above, at most one grant |
 | N2 | Send the app to the background during a payment, come back from recents | One of the three outcomes above; the screen shows the right one |
-| N3 | The process is killed during a payment: go to the background and run `adb shell am kill com.example.app` | The same on the next start. "Don't keep activities" [checks something else](https://developer.android.com/studio/debug/dev-options): it destroys screens while the process lives on. Try that too |
+| N3 | The process is killed during a payment: go to the background and run `adb shell am kill com.example.app` | One of the three outcomes above, on the next start. "Don't keep activities" [checks something else](https://developer.android.com/studio/debug/dev-options): it destroys screens while the process lives on. Try that too |
 | N4 | A slow card: the app is **open and connected** when the payment clears | [The listener is called again](https://developer.android.com/google/play/billing/integrate#pending) with `PURCHASED` |
 | N5 | A slow card: the app is **closed** when the payment clears | Found on start. If the server heard from RTDN first and consumed it, the list is empty and the product is granted |
 | N6 | Two phones, both with the same Google account **and the same account in your app**: buy on one, open the other | The right is on both, one grant |
