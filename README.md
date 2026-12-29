@@ -2,9 +2,13 @@
 
 A step-by-step guide to checking in-app purchases on Android **with test cards and no real money**: from an empty Play Console to the clean-up after the trial. It covers native apps and websites inside an app (Trusted Web Activity).
 
-**Who it is for:** a developer, a tester or an AI agent doing this for the first time.
+It is written first of all for **AI agents** that need to understand the mechanism, and works just as well for people.
 
-**Start here:** [the trial, step by step](docs/trial.md).
+| You are | Start here |
+|---|---|
+| An agent | [AGENTS.md](AGENTS.md): facts, what to read for which task, and what you must not do. [llms.txt](llms.txt) has raw links |
+| Learning how purchases work | [How it works](docs/how-it-works.md): roles, states, sequence and failures on one page |
+| Running a trial | [The trial, step by step](docs/trial.md) |
 
 ## Contents
 
@@ -54,7 +58,7 @@ This guide has a [table of 18 common cases](docs/cases.md#the-table), with what 
 4. **The server asks Google for the state.** `PENDING` means wait, `CANCELLED` means grant nothing, `PURCHASED` means grant the product, once.
 5. **The purchase is finished**: consume for a product that can be bought again, acknowledge for a permanent one. Otherwise Google returns the money after three days, and for a tester [after three minutes](https://developer.android.com/google/play/billing/test/one-time).
 
-The full algorithm, protection against a double grant, and refunds are in [server.md](docs/server.md).
+The mechanism with its states and failures is in [how-it-works.md](docs/how-it-works.md). The full algorithm, protection against a double grant, and refunds are in [server.md](docs/server.md).
 
 ## Which app do you have
 
@@ -173,7 +177,9 @@ Take what you need:
 
 | File | What is inside |
 |---|---|
-| [docs/trial.md](docs/trial.md) | **Start here.** The whole trial with checklists |
+| [AGENTS.md](AGENTS.md) | Entry point for agents: routing, limits, reporting |
+| [docs/how-it-works.md](docs/how-it-works.md) | The mechanism on one page |
+| [docs/trial.md](docs/trial.md) | The whole trial with checklists |
 | [docs/play-console.md](docs/play-console.md) | Testers, product, price, countries, turning on and off, refunds |
 | [docs/cases.md](docs/cases.md) | Test cards and the case table |
 | [docs/server.md](docs/server.md) | Checking a payment, granting once, RTDN, automated tests |

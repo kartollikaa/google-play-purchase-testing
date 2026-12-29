@@ -1,6 +1,6 @@
 # The trial, step by step
 
-From an empty console to the clean-up. The overview and the file map are in the [README](../README.md).
+From an empty console to the clean-up. An agent reads [its limits](../AGENTS.md#limits-during-a-trial) first. The overview and the file map are in the [README](../README.md).
 
 ## What to check without a phone
 

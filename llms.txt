@@ -1,0 +1,34 @@
+# Google Play purchase testing
+
+> How Google Play Billing purchases work and how to test them with test cards: native Android apps and Trusted Web Activities. A token is not a payment: only the server grants, once, after Google answered PURCHASED.
+
+## Start
+
+- [AGENTS.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/AGENTS.md): entry point: facts, routing by task, limits, how to report
+- [docs/how-it-works.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/how-it-works.md): the whole mechanism: roles, states, sequence, failures, clocks, glossary
+
+## Build and review
+
+- [docs/server.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/server.md): grant algorithm, API methods, RTDN, refunds, server tests
+- [docs/native.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/native.md): Play Billing Library: setup, response codes, simulated errors, client tests, cases N1-N9
+- [docs/twa.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/twa.md): Digital Goods API and Payment Request in a Trusted Web Activity, clientAppUnavailable, cases T1-T7
+- [docs/platforms.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/platforms.md): native, TWA, WebView and website compared
+- [docs/subscriptions.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/subscriptions.md): what changes for subscriptions, cases S1-S15
+
+## Run a trial
+
+- [docs/trial.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/trial.md): all steps with checklists
+- [docs/play-console.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/play-console.md): testers, product, price, countries, orders, refunds
+- [docs/cases.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/cases.md): test cards and the 18 common cases
+- [docs/phone.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/docs/phone.md): reading the screen over adb, the check before Buy
+
+## Templates
+
+- [templates/trial-log.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/templates/trial-log.md): empty trial log
+- [templates/PlayBilling.kt](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/templates/PlayBilling.kt): Kotlin skeleton for a one-time product
+- [templates/trial-page.html](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/templates/trial-page.html): diagnostic page for a TWA
+- [tools/pay_guard.py](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/tools/pay_guard.py): reads the payment window and says STOP if it is not a test order
+
+## Optional
+
+- [README.md](https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/README.md): overview for people, with screenshots and a symptom table
