@@ -27,10 +27,10 @@ Play Console, тестовые карты, заказы и правила сер
 | Где итог оплаты | Отдельно, в `PurchasesUpdatedListener`; может прийти и без нажатия «Купить» | В ответе того же `show()` |
 | **Ожидающая оплата** | Видна: [`getPurchaseState()`](https://developer.android.com/google/play/billing/integrate#pending) | **Не видна:** есть только token. Состояние знает лишь сервер |
 | Человек закрыл окно | [`USER_CANCELED`](https://developer.android.com/google/play/billing/errors) | `AbortError` |
-| Карта отклонена | Другой код, иногда [с уточнением](https://developer.android.com/google/play/billing/release-notes) «не хватило денег» | **[Наблюдение]** Тот же `AbortError` |
+| Карта отклонена | Отдельного кода [документация не называет](native.md#коды-ответа). Уточнение вроде «не хватило денег» приходит [лишь иногда](https://developer.android.com/google/play/billing/release-notes) | **[Наблюдение]** Тот же `AbortError`, что и при отмене |
 | Уже куплено | `ITEM_ALREADY_OWNED` | **[Код]** Тот же общий отказ |
 | Список покупок | `queryPurchasesAsync()`: token, состояние, acknowledged | `listPurchases()`: [только товар и token](https://wicg.github.io/digital-goods/) |
-| Ожидающая оплата прошла, пока приложение открыто | Listener [вызовут ещё раз](https://developer.android.com/google/play/billing/integrate#pending) | Ничего не придёт: спрашивать свой сервер |
+| Ожидающая оплата прошла, пока приложение открыто | Listener [вызовут ещё раз, если есть соединение](https://developer.android.com/google/play/billing/integrate#pending) | Ничего не придёт: спрашивать свой сервер |
 | Consume и acknowledge | На сервере; можно и в приложении | На сервере; у страницы есть только `consume()` |
 | Привязка к вашему пользователю | `setObfuscatedAccountId()` | `data.obfuscatedAccountId`, если его умеет [ваша версия](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/MethodData.java) библиотеки **[Код]** |
 | Сборка не из Google Play | [Можно](https://developer.android.com/google/play/billing/test/setup#license-testers) у license tester, даже с debug-подписью | Нужен [flag в Chrome](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing) и отпечаток этой подписи в `assetlinks.json` |
@@ -66,5 +66,5 @@ Play Console, тестовые карты, заказы и правила сер
 | Купил в приложении, открыл сайт в браузере | Право есть, второй раз платить не предлагают |
 | Открыл тот же сайт в обычном Chrome | Оплаты через Google Play [нет](https://developers.google.com/chromeos/app-development/publish/pwa-play-billing). Страница показывает другой способ или говорит, где купить, а не падает |
 | Купил на сайте через другой сервис, открыл приложение | Право есть, хотя список покупок Google пуст |
-| Вернули деньги в Google Play | Право исчезло и на сайте |
+| Вернули деньги в Google Play **с отзывом права** | Право исчезло и на сайте, если его не даёт другая действующая покупка. [Возврат без отзыва](play-console.md) право сам не отнимает |
 | Вышел и вошёл другим аккаунтом | Чужого права не видно |

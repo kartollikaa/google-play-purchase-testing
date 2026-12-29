@@ -45,13 +45,18 @@
 - **Возвраты узнают сами**: через RTDN и [Voided Purchases API](https://developers.google.com/android-publisher/voided-purchases). Он показывает последние 30 дней и только
   возвраты с отзывом права. Возврат может обогнать выдачу: неизвестный token надо запомнить, чтобы запоздалая выдача его увидела.
 - **Отказать в оплаченной покупке** — значит [вернуть деньги самому](https://developer.android.com/google/play/billing/integrate#rejected-purchases) через `orders.refund` с `revoke=true`, а не ждать трёх дней.
+- **Несколько штук в одной покупке.** Проще не включать multi-quantity: тогда `quantity` всегда 1. Если включили, «отозвано» — это число, а не флаг: из трёх штук могут вернуть одну,
+  потом [ещё одну](https://developer.android.com/google/play/billing/rtdn-reference). Храните, сколько выдано и сколько отозвано, и сверяйте с `refundableQuantity`. Voided Purchases API покажет такие возвраты
+  только с [`includeQuantityBasedPartialRefund=true`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases/list).
 - **Token — секрет.** Не пишите его в лог целиком.
 
 ## Доступ к Google
 
-- [ ] В Google Cloud включён Google Play Developer API, создан service account, в Play Console ему [даны права](https://developer.android.com/google/play/billing/getting-ready#dev-api) — только нужные, только на это приложение.
+- [ ] В Google Cloud включён Google Play Developer API, создан service account, в Play Console ему [даны права](https://developer.android.com/google/play/billing/getting-ready#dev-api) — только на это приложение: [View financial data, orders, and cancellation survey responses и Manage orders and subscriptions](https://developers.google.com/android-publisher/getting_started).
 - [ ] Ключ хранится как секрет, а не в репозитории и не в приложении.
-- [ ] Проверено, что запрос состояния проходит, **до** включения товара: ошибка прав не должна всплыть, когда деньги уже взяли.
+- [ ] **До включения товара** проверено то, что можно без покупки: service account получает access token, запрос с выдуманным purchase token отвечает ошибкой про token, а не про права,
+  пробное RTDN дошло, подставные ответы обработаны.
+- [ ] **На первой тестовой покупке** проверен запрос с настоящим token. Раньше его взять негде. Не прошёл — выключить товар и разбираться.
 
 | Что нужно | Метод |
 |---|---|
@@ -64,11 +69,23 @@
 Посмотреть состояние руками, когда ответы расходятся:
 
 ```sh
-curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
-  "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.example.app/purchases/productsv2/tokens/$PURCHASE_TOKEN"
+python3 - <<'EOF'
+import getpass, json, urllib.parse, urllib.request
+access = getpass.getpass("Access token: ")
+token = urllib.parse.quote(getpass.getpass("Purchase token: "), safe="")
+url = ("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+       "com.example.app/purchases/productsv2/tokens/" + token)
+request = urllib.request.Request(url, headers={"Authorization": "Bearer " + access})
+answer = json.load(urllib.request.urlopen(request))
+print(answer.get("purchaseStateContext"), answer.get("acknowledgementState"))
+print("test purchase:", "testPurchaseContext" in answer)
+for item in answer.get("productLineItem", []):
+    offer = item.get("productOfferDetails", {})
+    print(item.get("productId"), offer.get("quantity"), offer.get("consumptionState"))
+EOF
 ```
 
-Обе переменные — секреты: читайте их через `read -s`, а ответ не вставляйте в чат и задачи, в нём номер заказа.
+Оба token вводят скрыто. Не подставляйте их в команду `curl`: аргументы процесса [видны в `ps`](https://curl.se/docs/faq.html). Полный ответ не печатается нарочно, в нём номер заказа.
 
 | Поле ответа | О чём говорит |
 |---|---|
@@ -76,7 +93,8 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
 | `testPurchaseContext` | Есть только у тестовой покупки |
 | `acknowledgementState` | Подтверждена ли |
 | `productLineItem[].productOfferDetails.consumptionState` | Погашена ли |
-| `productLineItem[].productId`, `quantity` | Что куплено и сколько |
+| `productLineItem[].productId` | Что куплено |
+| `productLineItem[].productOfferDetails.quantity`, `refundableQuantity` | Сколько куплено и сколько ещё не возвращено |
 | `obfuscatedExternalAccountId` | Кому, если передали при оплате |
 | `purchaseCompletionTime` | Когда оплачена; у ожидающей его нет |
 
@@ -95,7 +113,7 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
 |---|---|---|
 | `ONE_TIME_PRODUCT_PURCHASED` | [Оплачено](https://developer.android.com/google/play/billing/lifecycle/one-time), в том числе после ожидания | Спросить Google, выдать |
 | `ONE_TIME_PRODUCT_CANCELED` | Ожидание не закончилось оплатой либо покупку отозвали | Спросить Google; если выдано — отозвать |
-| `voidedPurchaseNotification` | [Возврат с отзывом, chargeback](https://developer.android.com/google/play/billing/rtdn-reference) | Отозвать один раз |
+| `voidedPurchaseNotification` | [Возврат с отзывом, chargeback](https://developer.android.com/google/play/billing/rtdn-reference) | Отозвать один раз. При `refundType` = 2 вернули часть штук: отозвать столько же, и такое уведомление может прийти снова |
 | `pendingRefundReviewNotification` | Человек оспорил платёж | [Ответить за 24 часа](https://developer.android.com/google/play/billing/rtdn-reference), право пока не трогать |
 | `testNotification` | Нажали кнопку проверки | Записать, что дошло |
 
@@ -112,6 +130,7 @@ Google заменяем подставным ответом. Настоящая 
 - [ ] Чужой `obfuscatedExternalAccountId`, другой товар, другое приложение → отказ.
 - [ ] Уже погашенная покупка, которой нет в базе → на ручную сверку.
 - [ ] `quantity` больше единицы → выдано столько же или честный отказ.
+- [ ] Из трёх штук вернули одну, потом ещё одну → отозвано две; повтор уведомления ничего не меняет.
 - [ ] Тестовая покупка в production → то, что вы решили заранее.
 - [ ] Token не появился ни в одном логе.
 
