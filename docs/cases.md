@@ -1,5 +1,7 @@
 # Случаи
 
+Здесь случаи, общие для всех. Свои есть у [нативного приложения](native.md#случаи-только-для-нативного), у [TWA](twa.md#случаи-только-для-twa) и у [подписок](subscriptions.md).
+
 Пустая таблица для заполнения — в [журнале](../templates/trial-log.md). Здесь — что делать и чего ждать.
 
 ## Тестовые карты
@@ -24,52 +26,9 @@ License tester видит в окне оплаты особые способы �
 [отдаёт странице только token](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentActivity.java),
 без состояния. `listPurchases()` тоже не поможет: по [спецификации](https://wicg.github.io/digital-goods/) в ответе только `itemId` и `purchaseToken`.
 
-В Android-приложении состояние видно: [`getPurchaseState()`](https://developer.android.com/google/play/billing/integrate#pending). Но выдавать товар всё равно лучше серверу.
+В нативном приложении состояние видно: [`getPurchaseState()`](https://developer.android.com/google/play/billing/integrate#pending). Но выдавать товар всё равно лучше серверу.
 
-## Что обязан сервер
-
-```text
-получил token
-  → записать его как «получен». Это ещё не владелец и не выдача
-  → спросить у Google состояние
-      PENDING    → не выдавать, не acknowledge, не consume; спросить позже
-      CANCELLED  → не выдавать; если уже выдано — отозвать один раз
-      PURCHASED  → товар наш? покупатель тот?          нет → не выдавать, разобраться
-                 → уже выдано по этому token?          да  → ответить «уже выдано», проверить последний шаг
-                 → уже consumed, а выдачи у нас нет?   да  → не выдавать, на ручную сверку
-                 → одна транзакция: перевести token «получен» → «выдан»;
-                   перевелась ровно одна запись — начислить, ни одной — не начислять
-                 → consume, а для вечного товара acknowledge
-                 → ошибка? снова спросить состояние у Google, и если шаг не сделан — повторить с паузой
-```
-
-- **Проверить, а потом выдать — мало.** Телефон и RTDN приходят одновременно, и оба успевают прочитать «ещё не выдано». Решает условный переход внутри транзакции:
-  `UPDATE … SET state = 'granted' WHERE token = ? AND state = 'received'`, начисление только если изменилась одна строка. Отзыв ставит `revoked`, и из него
-  в `granted` пути нет: запоздалая выдача ничего не начислит.
-- **Consume мог пройти, а ответ потеряться.** Поэтому перед повтором спрашивают состояние (`consumptionState`, `acknowledgementState`), а не бьют вслепую.
-  Временную ошибку повторяют с растущей паузой, постоянную показывают человеку. Очередь незаконченного хранится в базе, а не в памяти.
-- **Кто покупатель, Google сам не скажет.** Настоящий token другого человека он подтвердит так же охотно, как ваш. Передавайте в оплату
-  [`obfuscatedAccountId`](https://developer.android.com/google/play/billing/security#verify): не почту и не открытый id, а необратимое значение. Сервер получит его вместе с покупкой и сверит.
-  Не передали при оплате — [в ответе его не будет](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
-- **Token — ключ от повторов.** Он [уникален во всём мире](https://developer.android.com/google/play/billing/security#verify). Google прямо просит не искать повторы по `orderId`:
-  он есть не у каждой покупки.
-- **Состояние — только от Google**: `purchaseStateContext.purchaseState` в [`ProductPurchaseV2`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2).
-  Там же `testPurchaseContext` — признак тестовой покупки. Решите заранее, что production с ней делает.
-- **Осторожно со старым методом.** В [`purchases.products`](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products) число `0` значит «оплачено», `2` — «ждёт».
-  Проверка вида `if (purchaseState)` поймёт всё наоборот.
-- **Три дня.** Покупку без acknowledge Google [возвращает и отзывает](https://developer.android.com/google/play/billing/integrate#process). Consume тоже считается за acknowledge.
-  Для отложенной оплаты срок [идёт с перехода в `PURCHASED`](https://developer.android.com/google/play/billing/integrate#pending). У license tester вместо трёх дней
-  [три минуты](https://developer.android.com/google/play/billing/test/one-time).
-  **[Наблюдение]** Заказ с медленной картой стал в консоли оплаченным чуть больше чем через минуту. Его никто не подтвердил, и при следующем взгляде, меньше чем
-  через шесть минут, он был уже возвращён, хотя возврат никто не нажимал. Это согласуется с тремя минутами, но точный момент не измеряли.
-  Вывод: выдал — сразу consume или acknowledge.
-- **Телефон может пропасть.** Источников два: сам клиент при каждом старте и [уведомления RTDN](https://developer.android.com/google/play/billing/lifecycle/one-time) на сервер. Для разовых товаров
-  RTDN включают отдельно. Уведомление — повод спросить Google, а не доказательство. Для тестовых покупок
-  [можно завести отдельный topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
-- **Возвраты узнают сами**: через RTDN и [Voided Purchases API](https://developers.google.com/android-publisher/voided-purchases). Он показывает последние 30 дней и только
-  возвраты с отзывом права. Возврат может обогнать выдачу: неизвестный token надо запомнить, чтобы запоздалая выдача его увидела.
-- **Отказать в оплаченной покупке** — значит [вернуть деньги самому](https://developer.android.com/google/play/billing/integrate#rejected-purchases) через `orders.refund` с `revoke=true`, а не ждать трёх дней.
-- **Token — секрет.** Не пишите его в лог целиком.
+Поэтому решает сервер. Что он обязан уметь — в [server.md](server.md).
 
 ## Таблица
 
