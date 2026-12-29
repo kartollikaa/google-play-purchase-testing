@@ -64,13 +64,16 @@ There is no way from `revoked` to `granted`. The transition to `granted` is one 
 6. The server [consumes or acknowledges](https://developer.android.com/google/play/billing/integrate#process) and answers the client.
 7. The client shows what the server answered.
 
+**Without a server.** If a purchase gives nothing that can be stolen or lost, such as a tip, a native app may consume it by itself: only when it is `PURCHASED`, and again on every start for the ones left over. As soon as the purchase unlocks something, use the server:
+Google [recommends checking there](https://developer.android.com/google/play/billing/security#verify).
+
 Consume finishes a product that can be bought again. Acknowledge finishes a permanent one. One of them is enough: [consume counts as acknowledge](https://developer.android.com/google/play/billing/integrate#process).
 
 ## What breaks the sequence, and what repairs it
 
 | What happens | What repairs it |
 |---|---|
-| The payment is `PENDING` | Grant nothing. RTDN reports the outcome to the server. The client checks again when it next starts |
+| The payment is `PENDING` | Grant nothing. RTDN report the outcome to the server, or [a job asks Google](server.md#what-the-server-must-do). The client checks again when it next starts |
 | The app closed between steps 3 and 4 | On the next start the purchase is in the list, and the client sends its token. RTDN can tell the server earlier; if the server has already consumed the purchase, the list is empty and the product is granted |
 | Only RTDN arrives, nobody is signed in | Find the user by `obfuscatedExternalAccountId`; if there is none, keep `received` until someone claims it |
 | The client and RTDN arrive together | The conditional update: only one of them moves `received` to `granted` |

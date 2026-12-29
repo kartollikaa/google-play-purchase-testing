@@ -62,6 +62,8 @@ So the server decides. What it has to be able to do is in [server.md](server.md)
 Cases 6 and 7 race the clock: you have three minutes for everything. Prepare the next step before you pay. In case 9 the same three minutes start when the slow card pays:
 if the server cannot consume yet, the order refunds itself, and that is not a bug.
 
+In cases 9 and 10 use **one slow card at a time** and set a limit for the wait, for example 15 minutes. If you did not see the pending state, or the limit passed, write "not checked", not "matched": a token seen only after the payment proves nothing about the wait.
+
 ### How to hold back consume
 
 Cases 6–8 need a purchase that is paid but not acknowledged. **Do not turn off consume or acknowledge for the whole server:** real purchases would go unacknowledged too, and be refunded.

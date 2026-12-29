@@ -34,21 +34,47 @@ Without both, do not pay and do not leave the product on: the client would have 
 
 If any step fails, or the [connection to the service](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/TrustedWebActivityClient.java) itself breaks, the page sees the same error.
 
-**[Observed]** Step 2 was the cause: the app's intent filter covered one path of the site, not the whole site. The current Chrome code passes
-[the full address of the open page](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsImpl.java),
-so with a narrow filter some pages may work and others may not **[Assumed]**. A filter for the whole host is more reliable:
+**[Code]** Step 1 has a condition too: Chrome remembers a verified app only if the app has a [`BROWSABLE` filter for the page it opened](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/permissiondelegation/PermissionUpdater.java).
+In step 2 the current Chrome code passes
+[the full address of the open page](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsImpl.java).
+So a filter for one path of the site is not enough: it must match every page that sells.
+
+**[Observed]** An app whose filter named one path got the error on every store call. With a filter for the whole host, Chromium found the service. That was on an emulator without Google Play: a real price through the fixed app has not been seen yet.
+
+### The intent filter
+
+Add this filter to the launcher activity, next to the ones it already has:
 
 ```xml
-<intent-filter android:autoVerify="true">
+<!-- No DEFAULT category on purpose: Chrome finds the app, ordinary links stay in the browser. -->
+<intent-filter>
     <action android:name="android.intent.action.VIEW" />
-    <category android:name="android.intent.category.DEFAULT" />
     <category android:name="android.intent.category.BROWSABLE" />
     <data android:scheme="https" android:host="example.com" />
 </intent-filter>
 ```
 
-The price of this fix: the app will start opening every link to the site. If you do not want that, decide together with the product owner. For a complete working manifest, see the
-[Android Browser Helper demo](https://github.com/GoogleChrome/android-browser-helper/blob/main/demos/twa-play-billing/src/main/AndroidManifest.xml).
+The `DEFAULT` category decides whether a tapped link can open in the app: Android [looks only at filters that have it](https://developer.android.com/guide/components/intents-filters#CategoryTest).
+
+| Filter for the whole host | Chrome finds the app | A tap on a link to the site |
+|---|---|---|
+| Without `DEFAULT` | Only a recent Chrome. **[Code]** The lookup is in the [`androidx.browser`](https://developer.android.com/jetpack/androidx/releases/browser) library: 1.10.0 sees such a filter, 1.9.0 does not | Stays in the browser, sign-in and email links too |
+| With `DEFAULT` and `autoVerify`, as in the [Android Browser Helper demo](https://github.com/GoogleChrome/android-browser-helper/blob/main/demos/twa-play-billing/src/main/AndroidManifest.xml) | An old Chrome too | Opens in the app, whatever the link is |
+
+If some links should open in the app, give those paths a second filter with `DEFAULT` and `autoVerify`. In an old Chrome the first variant still ends in `clientAppUnavailable` (**[Observed]** in version 133), so the page must cope with a store that does not answer.
+
+Two tests of the merged manifest, for example with Robolectric, keep this from breaking:
+
+- [ ] a `VIEW` query for every page that sells finds the app **without** `MATCH_DEFAULT_ONLY`;
+- [ ] the same query **with** `MATCH_DEFAULT_ONLY` does not find it for a link that must stay in the browser.
+
+### The payment activity and the services
+
+Copy their declarations from the [demo manifest](https://github.com/GoogleChrome/android-browser-helper/blob/main/demos/twa-play-billing/src/main/AndroidManifest.xml) and keep two things:
+
+- **The long `configChanges` list of `PaymentActivity`.** **[Code]** A recreated activity [gives the purchase up](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/PaymentActivity.java):
+  without the list, turning the phone during a payment makes the page see a failure.
+- **`exported="true"`.** Chrome is another app and must reach them. **[Code]** The library itself checks who is calling. Keep that check, and test that an app other than the browser showing your site gets neither prices nor a payment.
 
 ### Check in this order
 
@@ -71,7 +97,8 @@ The price of this fix: the app will start opening every link to the site. If you
 - [ ] **There is no address bar** on the very page that sells. If you can see one, [the link with the app is not verified](https://developer.chrome.com/docs/android/trusted-web-activity/integration-guide).
   Watch out for `www.example.com` and `example.com`: these are different origins.
 - [ ] **The service and the activity** from the library are in the built app, not only in the source manifest.
-- [ ] After a fix, the app has been reinstalled from Google Play. Remember that Chrome may have cached the old verification.
+- [ ] **Chrome is up to date**: an old one does not see [a filter without `DEFAULT`](#the-intent-filter).
+- [ ] After a fix, the app has been updated from Google Play and Chrome has been stopped once (Settings → Apps → Chrome → Force stop): it may remember the old decision about the app **[Assumed]**.
 
 Android Browser Helper has similar reports with other causes: [#431](https://github.com/GoogleChrome/android-browser-helper/issues/431),
 [#631](https://github.com/GoogleChrome/android-browser-helper/issues/631). One error message does not mean one diagnosis.
@@ -79,7 +106,7 @@ Android Browser Helper has similar reports with other causes: [#431](https://git
 ### Prove the cause
 
 **[Observed]** The first guess was different: that the same site, installed from the browser as a separate app, was in the way. It was removed, the error stayed, so the guess was wrong. The log
-named the real cause.
+pointed at the [intent filter](#the-intent-filter).
 
 The order is: an assumption → one change → the error is gone → if possible, put it back and see the error again. Until then the log says "we assume", not "the cause".
 
@@ -99,7 +126,8 @@ In addition to the [common table](cases.md#the-table). All of these are expectat
 
 ## What else gets in the way
 
-- **CSP.** If the site has `connect-src`, check on the trial page that the policy does not block `https://play.google.com/billing`: Chrome may check the payment method against it **[Assumed]**.
+- **CSP.** If the site has `connect-src`, add `https://play.google.com/billing` to it. **[Code]** Chrome [checks the payment method against this directive](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/payments/payment_request.cc).
+  A policy in report-only mode blocks nothing, so the trial passes and the payment breaks on the day the policy is enforced.
 - **Permissions Policy.** The Digital Goods API needs the [`payment` permission](https://wicg.github.io/digital-goods/). The header `Permissions-Policy: payment=()` turns it off.
 - **HTTPS.** Over HTTP the Digital Goods API is [unavailable](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).
 - **A build not from Google Play.** Then you need the Chrome flag [`#enable-debug-for-store-billing`](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing).

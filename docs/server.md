@@ -50,6 +50,10 @@ got a token
 - **The phone may disappear.** There are two sources: the client itself on every start, and [RTDN](https://developer.android.com/google/play/billing/lifecycle/one-time) to the server. For one-time products
   RTDN are enabled separately. A notification is a reason to ask Google, not a proof. Test purchases
   [can have a separate topic](https://developer.android.com/google/play/billing/getting-ready#test-topic-routing).
+- **RTDN are not the only way to follow a pending purchase.** If the client sent the token at once, a scheduled job can ask Google about every unfinished one, grant it when it is paid and repeat a failed consume. Run it often enough for several tries within three days, or within three minutes in a trial.
+  The job needs no Pub/Sub, but it cannot know a token the client never delivered. RTDN cover that gap.
+- **Keep what the purchase is for.** If a product goes to something other than the buyer, such as a team or a project, a notification will not name it: Google returns the token and `obfuscatedAccountId`, not your context. Store the target and the offer on the server before the payment, and again with the token.
+- **The target is gone** (the team was deleted while the payment was pending): nothing is granted, so **do not consume**. A consumed purchase with no grant is money taken for nothing. Let the buyer choose another target, or return the money.
 - **Find out about refunds yourself**: through RTDN and the [Voided Purchases API](https://developers.google.com/android-publisher/voided-purchases). It shows the last 30 days and only
   refunds with revoke. A refund with revoke can overtake a grant: remember an unknown token, so that a late grant sees it.
 - **A refund without revoke** returns the money, [keeps the entitlement and sends no notification](https://developer.android.com/google/play/billing/integrate#rejected-purchases). Google does not say which state such a purchase shows. It may still read `PURCHASED` **[Assumed]**:
@@ -147,6 +151,8 @@ Replace Google with a fake answer. No real card is needed for this.
 - [ ] `quantity` above one → that many granted, or an honest refusal.
 - [ ] Of three items one was refunded, then another → two revoked; a repeated notification changes nothing.
 - [ ] A test purchase in production → whatever you decided in advance.
+- [ ] The target of the purchase is gone → no grant and no consume.
+- [ ] The buyer's account is deleted → their purchase records are handled by your deletion rules, and a late token does not grant again.
 - [ ] The token appears in no log.
 
 ## What to watch after launch
