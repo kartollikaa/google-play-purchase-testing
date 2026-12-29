@@ -96,11 +96,23 @@ Trusted Web Activity (TWA) — это ваш сайт, который Chrome п�
 
 ## Пробная страница
 
-[templates/trial-page.html](../templates/trial-page.html) показывает сырой ответ каждого вызова с временем UTC и прячет token. Она ничего не выдаёт и не умеет consume. Замените `credits_pack` и положите её за allow-list:
+[templates/trial-page.html](../templates/trial-page.html) показывает сырой ответ каждого вызова с временем UTC и прячет token. Сама она ничего не выдаёт и не умеет consume. У неё два режима:
+
+| Режим | Настройка | Что можно проверить |
+|---|---|---|
+| Диагностика | `SERVER` пустой | Что отвечают Chrome и Google: случаи 1–3 и ответ клиента в остальных. Выдачи нет, оплаченное вернётся само |
+| Вместе с сервером | `SERVER` — адрес вашего endpoint, `ACCOUNT` заполнен | Всё остальное |
+
+Во втором режиме страница отправляет token из ответа оплаты и из `listPurchases()` на сервер и печатает его ответ. Без этого сервер не узнает об ожидающей покупке: RTDN о разовой покупке
+[приходит, когда она оплачена](https://developer.android.com/google/play/billing/integrate#pending).
+
+Замените `credits_pack` и положите страницу за allow-list:
 
 - [ ] проверка на сервере, по аккаунту; остальным и без входа — 404, а не 403, чтобы не выдавать, что страница есть;
 - [ ] заголовки `Cache-Control: no-store` и `X-Robots-Tag: noindex`;
 - [ ] если CSP запрещает inline script, вынесите его в файл за той же проверкой;
+- [ ] endpoint `SERVER` принимает `{ productId, purchaseToken }` только от вошедшего человека из allow-list, не пишет token в лог и отвечает без него;
+- [ ] до включения товара [пробное уведомление RTDN](https://developer.android.com/google/play/billing/getting-ready#verify-rtdn) дошло до сервера;
 - [ ] `ACCOUNT` подставляет сервер: это `obfuscatedAccountId` вошедшего человека ([зачем](cases.md#что-обязан-сервер)). Android Browser Helper передаёт его в Google **[Код]**
   в [текущей версии](https://github.com/GoogleChrome/android-browser-helper/blob/main/playbilling/src/main/java/com/google/androidbrowserhelper/playbilling/provider/MethodData.java); что он дошёл, проверьте в ответе Developer API;
 - [ ] consume для случаев 5 и 7 [делает сервер](https://developer.android.com/google/play/billing/security#verify) после своей проверки. Кнопки на странице нет нарочно: `listPurchases()` отдаёт и другие

@@ -15,6 +15,7 @@
 'use strict';
 const PRODUCT = 'credits_pack';
 const ACCOUNT = ''; // obfuscatedAccountId вошедшего человека, подставляет сервер
+const SERVER = ''; // ваш endpoint, например '/trial/purchases'; пусто — только диагностика
 const PLAY = 'https://play.google.com/billing';
 const el = (id) => document.getElementById(id);
 const tokens = [];
@@ -27,8 +28,11 @@ function hide(token) {
 
 function print(title, value) {
   let text = JSON.stringify(value, (key, item) =>
-    /token/i.test(key) && typeof item === 'string' && item ? hide(item) : item, 2) ?? 'undefined';
+    typeof item !== 'string' || !item ? item
+      : /token/i.test(key) ? hide(item)
+      : /order|account|profile|email/i.test(key) ? 'hidden' : item, 2) ?? 'undefined';
   for (const token of tokens) text = text.split(token).join('[token]');
+  text = text.replace(/GPA\.[\d-]+(\.\.\d+)?/g, '[order]');
   el('answers').prepend(`${new Date().toISOString()} ${title}\n${text}\n\n`);
 }
 
@@ -39,6 +43,18 @@ async function call(title, work) {
   } catch (error) {
     print(`${title}: failed`, { name: error.name, message: error.message });
   }
+}
+
+async function tellServer(purchaseToken) {
+  if (!SERVER) return;
+  await call('server', async () => {
+    const answer = await fetch(SERVER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId: PRODUCT, purchaseToken }),
+    });
+    return { status: answer.status, body: await answer.json().catch(() => 'not JSON') };
+  });
 }
 
 async function play() {
@@ -53,10 +69,17 @@ const request = () => new PaymentRequest(
 );
 
 el('details').onclick = () => call('getDetails', async () => (await play()).getDetails([PRODUCT]));
-el('list').onclick = () => call('listPurchases', async () => (await play()).listPurchases());
+el('list').onclick = () => call('listPurchases', async () => {
+  const purchases = await (await play()).listPurchases();
+  print('owned', purchases);
+  for (const purchase of purchases) if (purchase.itemId === PRODUCT) await tellServer(purchase.purchaseToken);
+  return `${purchases.length} in the list`;
+});
 el('buy').onclick = () => call('show', async () => {
+  if (SERVER && !ACCOUNT) throw new Error('ACCOUNT is empty: the server cannot tell the buyer');
   const response = await request().show();
   print('response: token is NOT a payment, ask the server', response.details);
+  await tellServer(response.details.purchaseToken);
   await response.complete('unknown'); // исход знает только сервер
   return 'window closed';
 });
