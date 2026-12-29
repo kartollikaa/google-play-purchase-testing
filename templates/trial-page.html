@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purchase trial</title>
+</head>
+<body>
+<h1>Purchase trial</h1>
+<p>Страница ничего не выдаёт и не погашает. Перед оплатой прочитайте окно Google: тестовый заказ и тестовая карта.</p>
+<p><button id="details">getDetails</button> <button id="list">listPurchases</button></p>
+<p><button id="buy">Buy</button> <button id="copy">Copy answers</button></p>
+<pre id="answers" style="white-space: pre-wrap"></pre>
+<script>
+'use strict';
+const PRODUCT = 'credits_pack';
+const ACCOUNT = ''; // obfuscatedAccountId вошедшего человека, подставляет сервер
+const PLAY = 'https://play.google.com/billing';
+const el = (id) => document.getElementById(id);
+const tokens = [];
+
+function hide(token) {
+  let index = tokens.indexOf(token);
+  if (index < 0) index = tokens.push(token) - 1;
+  return `present, purchase ${index + 1}, ${token.length} characters`;
+}
+
+function print(title, value) {
+  let text = JSON.stringify(value, (key, item) =>
+    /token/i.test(key) && typeof item === 'string' && item ? hide(item) : item, 2) ?? 'undefined';
+  for (const token of tokens) text = text.split(token).join('[token]');
+  el('answers').prepend(`${new Date().toISOString()} ${title}\n${text}\n\n`);
+}
+
+async function call(title, work) {
+  print(`${title}: start`, null);
+  try {
+    print(title, await work());
+  } catch (error) {
+    print(`${title}: failed`, { name: error.name, message: error.message });
+  }
+}
+
+async function play() {
+  if (!window.getDigitalGoodsService) throw new Error('getDigitalGoodsService is missing: not a TWA?');
+  return window.getDigitalGoodsService(PLAY);
+}
+
+// Google Play берёт цену из консоли; total обязателен по стандарту, но не используется.
+const request = () => new PaymentRequest(
+  [{ supportedMethods: PLAY, data: { sku: PRODUCT, ...(ACCOUNT && { obfuscatedAccountId: ACCOUNT }) } }],
+  { total: { label: 'Total', amount: { currency: 'USD', value: '0' } } },
+);
+
+el('details').onclick = () => call('getDetails', async () => (await play()).getDetails([PRODUCT]));
+el('list').onclick = () => call('listPurchases', async () => (await play()).listPurchases());
+el('buy').onclick = () => call('show', async () => {
+  const response = await request().show();
+  print('response: token is NOT a payment, ask the server', response.details);
+  await response.complete('unknown'); // исход знает только сервер
+  return 'window closed';
+});
+el('copy').onclick = () => navigator.clipboard.writeText(el('answers').textContent);
+call('canMakePayment', () => request().canMakePayment());
+</script>
+</body>
+</html>
