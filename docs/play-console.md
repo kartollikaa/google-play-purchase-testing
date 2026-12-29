@@ -24,9 +24,16 @@ Good to know:
 - [ ] The build is in Internal testing; the tester has been added and has opened the invitation link.
 - [ ] The app has been installed from Google Play through that link.
 
+**[Observed]** An update on this track was offered on the phone about ten minutes after it was published.
+
 The first time, the link [may take several hours to start working](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en).
 Unpublished apps have [limits](https://developer.android.com/google/play/billing/test/setup#spend-limits) on the number and total of purchases per day.
 When you hit one, the error appears right in the payment window, and your code is not to blame.
+
+If a build tool uploads through the API:
+
+- [ ] the service account has the [permission to release to testing tracks](https://support.google.com/googleplay/android-developer/answer/9844686?hl=en) **for this very app**;
+- [ ] the console shows the new version on the track. **[Observed]** After Google had refused the commit, the tool treated the upload as done. Trust the console, not the exit code.
 
 ## 3. The product
 
@@ -90,6 +97,8 @@ Then, in either case:
 - [ ] Someone is assigned to turn it off, and the reminder is already set.
 - [ ] **Activate**. The time in UTC and the switch-off deadline are written down.
 - [ ] After the trial, or if it breaks off: **Deactivate**, reload, state is Inactive.
+
+**A price does not prove that the product can be bought.** **[Observed]** `getDetails()` still returned the price about 50 minutes after the option was turned off, while a payment ended with "Item not available". So check the switch-off in the console, not by the price.
 
 Unpublishing the app is not enough: an active product [can still be bought](https://support.google.com/googleplay/android-developer/answer/1153481?hl=en).
 A slow payment may have started before you turned the product off, so the server keeps following started purchases afterwards.

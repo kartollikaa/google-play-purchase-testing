@@ -96,7 +96,7 @@ Consume finishes a product that can be bought again. Acknowledge finishes a perm
 | Question | Native app | Page in a TWA |
 |---|---|---|
 | Is the payment pending? | Yes, it can see that | It cannot tell |
-| Was it a cancel or a decline? | Different response codes are possible | **[Observed]** The same `AbortError` |
+| Was it a cancel or a decline? | Different response codes are possible | **[Observed]** The same `AbortError`, [also for two other endings](cases.md#a-page-cannot-tell-a-decline-from-a-cancel) |
 | Did a pending payment clear while the app was open? | The listener is called again [if there is a connection](https://developer.android.com/google/play/billing/integrate#pending) | Nothing arrives; ask your server |
 
 The rest of the comparison is in [platforms.md](platforms.md#comparison).

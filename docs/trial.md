@@ -84,6 +84,8 @@ Details: [docs/phone.md](phone.md).
 - [ ] Each purchase has **three pieces of evidence**: the answer to the app or page, the Google Play window, the order in the console. The fourth,
   if the server is ready, is the state from the Play Developer API.
 - [ ] For a slow card, the console is opened **at once**, while the payment is still pending: a few minutes later that state is gone.
+- [ ] The orders stay open next to the phone for the whole run. Read both at the same moments, best with a small script that prints the time in UTC: a state you did not time is hard to match later.
+- [ ] The product is turned off **right after the last case**, before the results are written up.
 
 Start with closing the window and with the card that always declines: you will see the payment window and the answers before anything is bought.
 

@@ -39,7 +39,7 @@ In step 2 the current Chrome code passes
 [the full address of the open page](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/android/java/src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsImpl.java).
 So a filter for one path of the site is not enough: it must match every page that sells.
 
-**[Observed]** An app whose filter named one path got the error on every store call. With a filter for the whole host, Chromium found the service. That was on an emulator without Google Play: a real price through the fixed app has not been seen yet.
+**[Observed]** An app whose filter named one path got the error on every store call. With the filter below, for the whole host, `getDetails` and `listPurchases` answered on the same phone, and ordinary links still opened in the browser.
 
 ### The intent filter
 
@@ -98,7 +98,7 @@ Copy their declarations from the [demo manifest](https://github.com/GoogleChrome
   Watch out for `www.example.com` and `example.com`: these are different origins.
 - [ ] **The service and the activity** from the library are in the built app, not only in the source manifest.
 - [ ] **Chrome is up to date**: an old one does not see [a filter without `DEFAULT`](#the-intent-filter).
-- [ ] After a fix, the app has been updated from Google Play and Chrome has been stopped once (Settings → Apps → Chrome → Force stop): it may remember the old decision about the app **[Assumed]**.
+- [ ] After a fix, the app has been updated from Google Play and Chrome has been stopped once (Settings → Apps → Chrome → Force stop): it keeps its decision about the app while it runs. **[Observed]** The store answered after both steps; whether the update alone is enough is not known.
 
 Android Browser Helper has similar reports with other causes: [#431](https://github.com/GoogleChrome/android-browser-helper/issues/431),
 [#631](https://github.com/GoogleChrome/android-browser-helper/issues/631). One error message does not mean one diagnosis.
@@ -106,7 +106,7 @@ Android Browser Helper has similar reports with other causes: [#431](https://git
 ### Prove the cause
 
 **[Observed]** The first guess was different: that the same site, installed from the browser as a separate app, was in the way. It was removed, the error stayed, so the guess was wrong. The log
-pointed at the [intent filter](#the-intent-filter).
+pointed at the [intent filter](#the-intent-filter), and after that one fix the error was gone.
 
 The order is: an assumption → one change → the error is gone → if possible, put it back and see the error again. Until then the log says "we assume", not "the cause".
 

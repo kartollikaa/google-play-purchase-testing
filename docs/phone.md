@@ -14,6 +14,14 @@ The phone is real, the tester's account is real, and often an agent does the tap
   adb shell dumpsys package com.example.app | grep -E 'versionName|installerPackageName'
   ```
 
+- [ ] The screen stays on during the run: a locked phone stops the script in the middle of a payment. Write the old value down and put it back afterwards.
+
+  ```sh
+  adb shell settings get global stay_on_while_plugged_in
+  adb shell svc power stayon usb
+  adb shell settings put global stay_on_while_plugged_in OLD_VALUE
+  ```
+
 - [ ] Notifications are muted: someone else's message must not end up in a screenshot or under a tap.
 
 ## Read the screen
