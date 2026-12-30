@@ -33,6 +33,15 @@ class DocsTest(unittest.TestCase):
     def test_local_links_and_anchors_exist(self):
         self.assertEqual([problem for page in PAGES for problem in broken_links(page)], [])
 
+    def test_site_links_exist(self):
+        text = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        site = "https://kartollikaa.github.io/google-play-purchase-testing/"
+        guide = re.findall(re.escape(RAW.replace("raw.githubusercontent.com", "github.com").replace("/main/", "/blob/main/")) + r'([^"#]+)', text)
+        files = [f"docs/{name}" for name in re.findall(re.escape(site) + r'([^"#]+)', text) + re.findall(r'<script src="([^"]+)"', text)]
+        self.assertTrue(guide and files)
+        self.assertEqual([name for name in guide + files if not (ROOT / name).exists()], [])
+        self.assertEqual([name for name in re.findall(r'href="#([^"]+)"', text) if f'id="{name}"' not in text], [])
+
     def test_case_numbers_have_no_gaps(self):
         for name, prefix, last in (("cases", "", 18), ("native", "N", 9), ("twa", "T", 7), ("subscriptions", "S", 15)):
             text = (ROOT / "docs" / f"{name}.md").read_text(encoding="utf-8")
