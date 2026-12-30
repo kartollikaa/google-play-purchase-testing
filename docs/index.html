@@ -374,6 +374,7 @@ let timer;
 let left = 0;
 let since = 0;
 let focusLater = false;
+let sheetTimer;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const FLIGHT = 560;
 const EASE = 'cubic-bezier(.65,0,.35,1)';
@@ -410,7 +411,8 @@ function write(item, html) {
   const first = !written.has(item);
   written.set(item, html);
   item.innerHTML = html;
-  if (!instant && !first) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  item.getAnimations().forEach((old) => { if (old.id === 'write') old.cancel(); });
+  if (!instant && !first) item.animate([{ opacity: 0 }, { opacity: 1 }], { id: 'write', duration: 180, easing: 'ease-out' });
   return true;
 }
 
@@ -420,13 +422,18 @@ function drawSheet(state) {
   const open = state.screen in SHEETS;
   app.classList.toggle('open', open);
   sheet.inert = !open;
-  // A closing window keeps its content until it is out of sight.
-  if (!open) return;
+  // A closing window keeps its content until it is out of sight. Then it goes, or its spinner would turn for ever.
+  clearTimeout(sheetTimer);
+  if (!open) {
+    sheetTimer = setTimeout(() => { $('paper').innerHTML = ''; written.set($('paper'), ''); }, 350);
+    return;
+  }
   const height = sheet.offsetHeight;
+  sheet.getAnimations().forEach((old) => { if (old.id === 'height') old.cancel(); });
   sheet.setAttribute('aria-label', t('Payment window'));
   const changed = write($('paper'), SHEETS[state.screen]());
   if (changed && wasOpen && !instant && !calm.matches) {
-    sheet.animate([{ height: `${height}px` }, { height: `${sheet.offsetHeight}px` }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+    sheet.animate([{ height: `${height}px` }, { height: `${sheet.offsetHeight}px` }], { id: 'height', duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
   }
   sheet.querySelectorAll('input').forEach((item) => { item.checked = item.value === state.card; });
 }
@@ -484,7 +491,7 @@ function drawSides(ids = ['app', 'google', 'server']) {
 function atOnce(draw) {
   instant = true;
   $('stage').classList.add('instant');
-  $('stage').getAnimations({ subtree: true }).forEach((item) => { if (!(item instanceof CSSAnimation)) item.cancel(); });
+  [...$('stage').getAnimations({ subtree: true }), ...$('text').getAnimations()].forEach((item) => { if (!(item instanceof CSSAnimation)) item.cancel(); });
   draw();
   void $('stage').offsetWidth;
   $('stage').classList.remove('instant');
@@ -607,28 +614,36 @@ function drawAll() {
   drawSides(); drawWires(); drawPacket(); drawText(); drawControls();
 }
 
-function arrive() {
+function settle() {
   const { ending, state } = now();
   Object.assign(view, { app: state, google: state, server: state });
   drawSides();
   if (ending && !seen.has(ending)) { seen.add(ending); drawCases(); }
+}
+function arrive() {
+  settle();
   if (playing && isLast()) playing = false;
   drawControls();
   if (focusLater && free()) phoneButton()?.focus({ preventScroll: true });
   focusLater = false;
   schedule();
 }
-function land() {
-  if (!flight) return;
+function drop() {
+  if (!flight) return false;
   flight.onfinish = null;
   flight.cancel();
   flight = null;
+  return true;
+}
+function land() {
+  drop();
   ring(now().to);
   arrive();
 }
 function show(index) {
   const forward = index === at + 1;
-  land();
+  // An impatient click ends the step on its way without a show, so that two shows never overlap.
+  if (drop() && forward) atOnce(settle);
   document.querySelectorAll('.tap').forEach((item) => item.classList.remove('tap'));
   at = index;
   const { from, to, tag, text, state } = now();
@@ -636,8 +651,8 @@ function show(index) {
   left = Math.max(1900, t(text).length * 42);
   for (const id of ['app', 'google', 'server']) $(id).classList.toggle('live', !to && from === id);
   drawWires();
+  if (!forward) { atOnce(() => { drawText(); drawPacket(); arrive(); }); return; }
   drawText();
-  if (!forward) { atOnce(() => { drawPacket(); arrive(); }); return; }
   drawPacket();
   if (!(from && to) || calm.matches) { arrive(); return; }
   flight = $('packet').animate(frames(route()), { duration: FLIGHT, easing: EASE });
@@ -687,7 +702,7 @@ function look(index) {
 
 function begin(state, text, names = []) {
   clearTimeout(timer);
-  if (flight) { flight.onfinish = null; flight.cancel(); flight = null; }
+  drop();
   playing = false;
   tape = [{ from: null, to: null, text, state, rest: true }];
   for (const name of names) tape.push(...Simulator.act(tape.at(-1).state, name));
@@ -741,7 +756,7 @@ document.addEventListener('click', (event) => {
   if (target?.dataset.act) act(target.dataset.act);
   if (target?.dataset.case) {
     watch(target.dataset.case);
-    (target.id ? $('play') : document.querySelector(`#cases [data-case=${watched}]`)).focus({ preventScroll: true });
+    $('play').focus({ preventScroll: true });
   }
 });
 $('play').addEventListener('click', () => {
@@ -757,9 +772,9 @@ $('skip').addEventListener('click', () => {
 $('range').addEventListener('input', () => {
   playing = false;
   clearTimeout(timer);
-  land();
+  const index = Number($('range').value);
   at = -2;
-  show(Number($('range').value));
+  show(index);
 });
 $('reset').addEventListener('click', () => { restart(); phoneButton().focus({ preventScroll: true }); });
 $('screen').addEventListener('change', (event) => set({ card: event.target.value }));
