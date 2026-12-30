@@ -1,6 +1,7 @@
 // Russian text of the site. The key is the English text; tools/simulator_test.js finds missing ones.
 'use strict';
 const RU = {
+  'Wait it out': 'Подождать',
   'Not finished': 'Не завершено',
   'The app shows the product, but the purchase is not finished.': 'Приложение показывает товар, но покупка не завершена.',
   'No: CANCELLED.': 'Нет: CANCELLED.',

@@ -52,7 +52,7 @@ svg{flex:none;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mut{color:var(--mut)}
 .wrap{max-width:1144px;margin:0 auto;padding:0 32px}
-.tap{animation:tap .7s var(--ease)}
+.tap{animation:tap .26s ease-out}
 
 header{display:flex;justify-content:space-between;align-items:start;gap:24px;padding-top:24px!important;padding-bottom:20px!important}
 .tools{flex:none;display:flex;gap:4px;margin:-7px -12px 0 0}
@@ -62,12 +62,14 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 
 .sim{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:16px 40px;align-items:start}
 .stage{position:relative;display:grid;grid-template:1fr 1fr/280px 264px;justify-content:space-between;height:536px}
-.wires{position:absolute;inset:0;width:100%;height:100%;stroke:var(--line);stroke-width:2;pointer-events:none}
+.wires{position:absolute;fill:none;inset:0;width:100%;height:100%;stroke:var(--line);stroke-width:2;pointer-events:none}
+.wires polyline{transition:stroke .16s}
 .wires .on{stroke:var(--ink)}
-.packet{position:absolute;left:0;top:0;z-index:2;display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--ink);color:var(--on-ink);font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
+.instant,.instant *{transition:none!important}
+.packet{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--ink);color:var(--on-ink);font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
 .packet[data-tone]{color:var(--ink)}
 .packet[data-tone=good]{background:var(--good)}.packet[data-tone=wait]{background:var(--wait)}.packet[data-tone=bad]{background:var(--bad)}
-.side{z-index:1;min-height:164px;padding:18px 20px;border-radius:24px;background:var(--tile);transition:background-color .3s,box-shadow .3s}
+.side{z-index:1;min-height:164px;padding:18px 20px;border-radius:24px;background:var(--tile);transition:background-color .2s,box-shadow .2s}
 #google{grid-area:1/2;align-self:start;margin-top:24px}
 #server{grid-area:2/2;align-self:end;margin-bottom:24px}
 .side h2{display:flex;align-items:center;gap:8px;font-size:16px;line-height:24px;font-weight:500;letter-spacing:0;color:var(--mut)}
@@ -78,27 +80,31 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .side[data-tone=good]{background:var(--good)}.side[data-tone=wait]{background:var(--wait)}.side[data-tone=bad]{background:var(--bad)}
 .live{box-shadow:0 0 0 2px var(--ink)}
 
-.phone{grid-area:1/1/3/2;z-index:1;padding:6px;border-radius:44px;background:var(--frame);transition:box-shadow .3s}
+.phone{grid-area:1/1/3/2;z-index:1;padding:6px;border-radius:44px;background:var(--frame);transition:box-shadow .2s}
 .phone.live{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
 .screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:var(--tile);font-size:15px;line-height:20px}
+.app{position:absolute;inset:0;z-index:1;overflow:hidden;border-radius:38px;background:var(--tile);transition:opacity .24s ease-out,transform .3s cubic-bezier(.32,.72,0,1),visibility 0s}
+.away .app{opacity:0;transform:scale(.8);visibility:hidden;transition-delay:0s,0s,.3s}
 .view{position:absolute;inset:0;display:flex;flex-direction:column;padding:22px 16px 16px}
 .view>p:first-child{text-align:center;color:var(--mut)}
 .goods{margin:auto;text-align:center}
 .goods>svg{display:block;margin:0 auto 14px;padding:20px;width:88px;height:88px;border-radius:26px;background:var(--chip);stroke-width:1.75}
 .goods h3{font-size:22px;line-height:28px;letter-spacing:-.02em}
-.goods .up{animation:up 1.2s var(--ease)}
 .goods .own{display:inline-block;margin-top:12px;padding:4px 12px;border-radius:99px;font-variant-numeric:tabular-nums}
-.notice{display:flex;align-items:center;gap:7px;align-self:center;min-height:28px;margin-bottom:14px;padding:4px 12px;border-radius:99px;background:var(--chip);font-size:14px;font-weight:500}
+.notice{display:flex;align-items:center;gap:7px;align-self:center;min-height:28px;margin-bottom:14px;padding:4px 12px;border-radius:99px;background:var(--chip);font-size:14px;font-weight:500;transition:opacity .2s,background-color .2s}
 .notice[data-tone=good]{background:var(--good)}.notice[data-tone=wait]{background:var(--wait)}.notice[data-tone=bad]{background:var(--bad)}
-.notice.none{visibility:hidden}
-.pill{display:block;width:100%;min-height:48px;padding:10px 20px;border-radius:24px;background:var(--ink);color:var(--on-ink);font-weight:600;text-align:center;transition:scale .16s var(--ease)}
+.notice.none{opacity:0}
+.pill{display:block;width:100%;min-height:48px;padding:10px 20px;border-radius:24px;background:var(--ink);color:var(--on-ink);font-weight:600;text-align:center;transition:scale .16s var(--ease),background-color .2s,color .2s}
 .pill:active:not(:disabled){scale:.97}
 .pill.more{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .pill.idle{background:var(--chip);color:var(--mut)}
-.dim{position:absolute;inset:0;background:var(--scrim);animation:fade .2s}
-.sheet{position:absolute;inset:auto 0 0;max-height:100%;overflow-y:auto;padding:18px 16px 8px;border-radius:26px 26px 0 0;background:var(--tile);animation:rise .3s var(--ease)}
-.still .sheet,.still .dim{animation:none}
-.sheet>:not(.pill,.out){margin-left:6px;margin-right:6px}
+.dim{position:absolute;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .2s ease-out}
+.sheet{position:absolute;inset:auto 0 0;max-height:100%;overflow:hidden auto;scrollbar-width:none;border-radius:26px 26px 0 0;background:var(--tile);transform:translateY(100%);visibility:hidden;transition:transform .22s cubic-bezier(.32,.72,0,1),visibility 0s .22s}
+.open .dim{opacity:1}
+.open .sheet{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s}
+.away :is(.dim,.sheet){transition:none;transition-delay:.3s}
+#paper{padding:18px 16px 8px}
+#paper>:not(.pill,.out){margin-left:6px;margin-right:6px}
 .sum{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:18px;line-height:24px;font-weight:600}
 .sheet .test{margin-top:4px;font-size:14px;color:var(--mut)}
 .ways{margin-top:12px!important;margin-bottom:12px!important}
@@ -108,7 +114,7 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .out{display:block;width:100%;min-height:44px;font-weight:600;text-align:center}
 .sheet h3{font-size:20px;line-height:28px}
 .sheet h3+p{margin-top:6px;margin-bottom:20px;color:var(--mut)}
-.sheet:has(h3){padding-bottom:16px}
+#paper:has(h3){padding-bottom:16px}
 .busy{padding:36px 0 44px;text-align:center;color:var(--mut)}
 .spin{width:34px;height:34px;margin:0 auto 14px;border-radius:50%;border:4px solid var(--chip);border-top-color:var(--ink);animation:spin .9s linear infinite}
 .home{align-items:center;justify-content:center;background:var(--bg)}
@@ -117,13 +123,15 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 
 .player{grid-column:1;padding:16px 20px 12px;border-radius:24px;background:var(--tile)}
 #text{min-height:56px;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em;text-wrap:pretty}
-.keys{display:flex;align-items:center;gap:4px;margin:6px -10px 0}
+.row{position:relative;display:flex;align-items:center;height:44px;margin-top:8px}
+.keys{flex:1;display:flex;align-items:center;gap:4px;margin:0 -10px}
 .keys button{display:grid;place-items:center;min-width:44px;height:44px;border-radius:12px;font-size:20px}
 .keys button:hover:not(:disabled,[aria-disabled=true]){background:var(--chip)}
 .keys :is(button:disabled,[aria-disabled=true]){cursor:default;color:var(--faint);opacity:.6}
 [hidden]{display:none!important}
-#demo,#skip,#nudge{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;padding:0 18px;border-radius:22px;background:var(--chip);font-size:15px;font-weight:600}
-#demo,#skip{margin-bottom:6px}#nudge{display:none}
+#demo,#skip,#nudge,#pressed{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:22px;background:var(--chip);font-size:15px;font-weight:600;white-space:nowrap}
+#skip{order:1;margin-left:4px}#skip:disabled{visibility:hidden}
+#nudge,#pressed{display:none;background:var(--ink);color:var(--on-ink)}
 .keys input{flex:1;height:44px;margin:0 8px;accent-color:var(--ink);cursor:pointer}
 .keys input:disabled{opacity:.35;cursor:default}
 
@@ -165,14 +173,13 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 footer{padding-top:56px!important;padding-bottom:40px!important;color:var(--mut);font-size:14px;line-height:21px}
 footer p{max-width:52em}footer p+p{margin-top:6px}
 
-@keyframes rise{from{transform:translateY(100%)}}
-@keyframes fade{from{opacity:0}}
 @keyframes spin{to{transform:rotate(1turn)}}
-@keyframes up{0%,40%{background:var(--good)}}
-@keyframes tap{40%{scale:.94;box-shadow:0 0 0 8px var(--faint)}}
+@keyframes tap{45%{scale:.96;box-shadow:0 0 0 6px var(--faint)}}
+@keyframes breathe{50%{opacity:.35}}
 @media(max-width:1040px){
 .sim{grid-template-columns:minmax(0,1fr)}
-#nudge{display:flex;justify-content:center;width:100%;margin-bottom:8px;background:var(--ink);color:var(--on-ink)}
+#pressed{display:flex;position:absolute;inset:0;transition:opacity .16s}#pressed.none{opacity:0;pointer-events:none}
+.stuck #nudge{display:flex;flex:1;padding:0 8px;border-radius:22px;margin:0 4px}.stuck #range{display:none}
 .panel{grid-area:auto;grid-template-columns:1fr 1fr;gap:24px;margin-top:12px}
 .part{grid-template-columns:minmax(0,1fr)}
 }
@@ -191,22 +198,37 @@ h1{font-size:19px;line-height:26px}
 .side p{font-size:13px;line-height:17px}
 #google{grid-area:1/1;align-self:stretch}#server{grid-area:1/2;align-self:stretch}
 .phone{grid-area:2/1/3/3;justify-self:center;width:330px;max-width:100%;height:424px;border-radius:40px}
-.screen{border-radius:34px}
+.screen,.app{border-radius:34px}
 .view{padding-top:16px}
-.sheet{padding-top:12px;padding-bottom:4px}
+#paper{padding-top:12px;padding-bottom:4px}
 .sum{margin-top:2px}.sheet .test{margin-top:2px;font-size:13px}
 .ways{margin-top:8px!important;margin-bottom:8px!important}.ways label{min-height:38px}
 .packet{font-size:13px;line-height:18px;padding:5px 10px;gap:5px}
-.player{position:sticky;bottom:8px;z-index:3;padding:12px 16px 4px;border-radius:20px;box-shadow:0 4px 24px rgb(0 0 0/.12)}
+.player{position:sticky;bottom:8px;z-index:3;padding:12px 16px 6px;border-radius:20px;box-shadow:0 4px 24px rgb(0 0 0/.12)}
 #text{font-size:16px;line-height:22px;min-height:66px}
-.keys{margin-top:0}
+.row{margin-top:4px}#skip{display:none}
+.player.fresh{position:static}
 .panel{grid-template-columns:1fr}
 .ready{padding-top:32px}
 .part h2{font-size:24px;line-height:30px}
 }
+@media(max-width:700px) and (max-height:790px){
+.stage{row-gap:44px}
+.side{height:92px;padding-top:10px}
+.phone{height:372px}
+.ways label{min-height:33px}
+.sheet .pill{min-height:44px;padding:8px}.out{min-height:38px}
+.goods>svg{width:64px;height:64px;padding:14px;border-radius:20px;margin-bottom:8px}
+#text{min-height:66px}.player{padding-top:10px}
+}
 @media(max-width:480px){.links a{grid-template-columns:1fr;gap:2px}
 }
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+.tap{animation:none}
+.spin{animation:breathe 1.6s ease-in-out infinite}
+*{transition-property:opacity,background-color,color,visibility!important}
+}
 </style>
 </head>
 <body>
@@ -221,24 +243,27 @@ h1{font-size:19px;line-height:26px}
 <main class="wrap">
 <div class="sim" id="sim">
   <div class="stage" id="stage">
-    <svg class="wires" aria-hidden="true"><line id="app-google"/><line id="app-server"/><line id="google-server"/></svg>
+    <svg class="wires" aria-hidden="true"><polyline id="app-google"/><polyline id="app-server"/><polyline id="google-server"/></svg>
     <div class="phone" id="app" role="group" aria-label="Phone with your app"><div class="screen" id="screen"><noscript><p class="view">Turn on JavaScript to use the sandbox.</p></noscript></div></div>
     <section class="side" id="google"></section>
     <section class="side" id="server"></section>
     <div class="packet" id="packet" aria-hidden="true" hidden></div>
   </div>
-  <div class="player" role="group" aria-label="Player">
+  <div class="player" id="player" role="group" aria-label="Player">
     <p id="text" role="status"></p>
-    <div class="keys">
-      <button type="button" id="play"></button>
-      <button type="button" id="back"></button>
-      <input type="range" id="range" min="0" aria-label="Step">
-      <button type="button" id="next"></button>
-      <button type="button" id="reset"></button>
+    <div class="row">
+      <button type="button" id="demo" data-case="paid"></button>
+      <div class="keys" id="keys">
+        <button type="button" id="play"></button>
+        <button type="button" id="back"></button>
+        <input type="range" id="range" min="0" aria-label="Step">
+        <button type="button" id="nudge" data-act="wait">Wait it out</button>
+        <button type="button" id="next"></button>
+        <button type="button" id="skip">Go on to your move</button>
+        <button type="button" id="reset"></button>
+      </div>
+      <p class="none" id="pressed" aria-hidden="true"></p>
     </div>
-    <button type="button" id="demo" data-case="paid"></button>
-    <button type="button" id="skip">Go on to your move</button>
-    <button type="button" id="nudge" data-act="wait">Wait a few minutes</button>
   </div>
   <div class="panel">
     <fieldset id="breaks"><legend>Break something</legend>
@@ -339,121 +364,211 @@ const EVENTS = { wait: 'Wait a few minutes', again: 'Send the token again', refu
 let tape = [];
 let at = 0;
 let playing = false;
-let timer;
-let shown = { screen: '', owned: 0 };
 let watched = null;
 const seen = new Set();
+// What each side shows. While a message is on its way, its receiver still shows the past.
+const view = {};
+let flight = null;
+let instant = false;
+let timer;
+let left = 0;
+let since = 0;
+let focusLater = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const FLIGHT = 560;
+const EASE = 'cubic-bezier(.65,0,.35,1)';
 
 const now = () => tape[at];
 const isLast = () => at === tape.length - 1;
-const free = () => !playing && Boolean(now().rest);
+const free = () => !playing && !flight && Boolean(now().rest);
 const button = (act, label, cls = '', extra = '') => `<button type="button" class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
 
-function shop(state) {
-  // Only what the phone was told: the purchase itself is a secret of Google and the server.
-  const waiting = state.notice === 'waiting';
-  const idle = waiting || state.notice === 'checking';
-  const [notice, tone] = NOTICES[state.notice] ?? [];
-  return `<div class="view"><p>${t('Your app')}</p>
-    <div class="goods">${ICONS.gift}<h3>${t('Test product')}</h3><p class="mut">$0.99</p><p class="own${state.shown > shown.owned ? ' up' : ''}">${t('Owned')}: ${state.shown}</p></div>
-    <p class="notice${notice ? '' : ' none'}" data-tone="${tone}">${ICONS[tone] ?? ''}${notice ? t(notice) : ''}</p>
-    ${button('buy', t(waiting ? 'Waiting…' : state.shown ? 'Buy again' : 'Buy'), idle ? 'pill idle' : state.shown ? 'pill more' : 'pill', idle ? 'disabled' : '')}</div>`;
-}
 const problem = (text) => `<h3>${t('Error')}</h3><p>${t(text)}</p>${button('dismiss', t('Got it'), 'pill')}`;
 const SHEETS = {
-  pay: (state) => `<p class="mut">Google Play</p><div class="sum"><span>${t('Test product')}</span><span>$0.99</span></div>
+  pay: () => `<p class="mut">Google Play</p><div class="sum"><span>${t('Test product')}</span><span>$0.99</span></div>
     <p class="test">${t('This is a test order, you will not be charged.')}</p>
     <div class="ways" role="radiogroup" aria-label="${t('Test card')}">${Simulator.CARDS.map(({ id, name }) =>
-    `<label><input type="radio" name="card" value="${id}" ${id === state.card ? 'checked' : ''}>${t(name)}</label>`).join('')}</div>
+    `<label><input type="radio" name="card" value="${id}">${t(name)}</label>`).join('')}</div>
     ${button('pay', t('Pay'), 'pill')}${button('close', t('Close'), 'out', `aria-label="${t('Close the payment window')}"`)}`,
   busy: () => `<div class="busy"><div class="spin"></div>${t('Processing…')}</div>`,
   declined: () => problem('Declined by the test card that always declines.'),
   owned: () => problem('You already own this item.'),
 };
+$('screen').innerHTML = `<div class="view home">${button('reopen', `<span>${ICONS.gift}</span><b id="home"></b>`, 'icon')}</div>
+  <div class="app"><div class="view shop"><p id="name"></p>
+    <div class="goods">${ICONS.gift}<h3 id="product"></h3><p class="mut">$0.99</p><p class="own" id="own"></p></div>
+    <p class="notice" id="notice"></p>${button('buy', '', 'pill')}</div>
+  <div class="dim"></div><div class="sheet" id="sheet" role="dialog"><div id="paper"></div></div></div>`;
+for (const id of ['google', 'server']) $(id).innerHTML = '<h2></h2><b></b><p></p>';
+const [home, app, shop] = ['.home', '.app', '.shop'].map((name) => $('screen').querySelector(name));
+const buy = shop.querySelector('.pill');
 
-function drawPhone() {
-  const { state } = now();
-  const box = $('screen');
-  const sheet = SHEETS[state.screen];
-  box.classList.toggle('still', shown.screen in SHEETS);
-  box.innerHTML = state.screen === 'home'
-    ? `<div class="view home">${button('reopen', `<span>${ICONS.gift}</span>${t('Open your app')}`, 'icon')}</div>`
-    : shop(state) + (sheet ? `<div class="dim"></div><div class="sheet" role="dialog" aria-label="${t('Payment window')}">${sheet(state)}</div>` : '');
-  if (sheet) box.firstElementChild.inert = true;
-  if (!free()) box.querySelectorAll('button, input').forEach((item) => { item.disabled = true; });
-  shown = { screen: state.screen, owned: state.shown };
+// Elements stay in place and only their content changes, so that a change can be seen as one.
+const written = new WeakMap();
+function write(item, html) {
+  if (written.get(item) === html) return false;
+  const first = !written.has(item);
+  written.set(item, html);
+  item.innerHTML = html;
+  if (!instant && !first) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  return true;
 }
 
-function drawSides() {
-  const { state } = now();
+function drawSheet(state) {
+  const sheet = $('sheet');
+  const wasOpen = app.classList.contains('open');
+  const open = state.screen in SHEETS;
+  app.classList.toggle('open', open);
+  sheet.inert = !open;
+  // A closing window keeps its content until it is out of sight.
+  if (!open) return;
+  const height = sheet.offsetHeight;
+  sheet.setAttribute('aria-label', t('Payment window'));
+  const changed = write($('paper'), SHEETS[state.screen]());
+  if (changed && wasOpen && !instant && !calm.matches) {
+    sheet.animate([{ height: `${height}px` }, { height: `${sheet.offsetHeight}px` }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+  }
+  sheet.querySelectorAll('input').forEach((item) => { item.checked = item.value === state.card; });
+}
+function drawApp() {
+  const state = view.app;
+  const away = state.screen === 'home';
+  // Only what the phone was told: the purchase itself is a secret of Google and the server.
+  const waiting = state.notice === 'waiting';
+  const idle = waiting || state.notice === 'checking';
+  const [notice, tone = ''] = NOTICES[state.notice] ?? [];
+  $('screen').classList.toggle('away', away);
+  home.inert = !away;
+  shop.inert = away || state.screen in SHEETS;
+  write($('home'), t('Open your app'));
+  write($('name'), t('Your app'));
+  write($('product'), t('Test product'));
+  const more = state.shown > Number($('own').dataset.count ?? 0);
+  $('own').dataset.count = state.shown;
+  write($('own'), `${t('Owned')}: ${state.shown}`);
+  if (more && !instant) $('own').animate([{ background: 'var(--good)' }, { background: 'var(--good)', offset: .6 }, { background: 'transparent' }], 1600);
+  $('notice').classList.toggle('none', !notice);
+  if (notice) { write($('notice'), (ICONS[tone] ?? '') + t(notice)); $('notice').dataset.tone = tone; }
+  write(buy, t(waiting ? 'Waiting…' : state.shown ? 'Buy again' : 'Buy'));
+  buy.className = `pill${idle ? ' idle' : state.shown ? ' more' : ''}`;
+  drawSheet(state);
+}
+
+function drawSide(id) {
+  const state = view[id];
   const p = state.purchase;
   const none = ['No purchase'];
   const money = { waiting: 'No money yet', received: 'Money received', failed: 'The money never came', returned: 'Money returned' };
   // Google does not document the state of a purchase refunded without revoke.
   const unknown = p?.money === 'returned' && p.google === 'PURCHASED';
   const tones = { PENDING: 'wait', PURCHASED: 'good', CANCELLED: 'bad' };
-  const google = p ? [unknown ? 'Unknown' : p.google, unknown ? '' : tones[p.google], unknown ? 'Google does not document it' : money[p.money]] : none;
-  const server = {
-    received: ['Not delivered', 'wait', 'Has the token'],
-    delivered: ['Delivered', p?.finished ? 'good' : 'wait', p?.finished ? 'Finished' : 'Not finished'],
-    revoked: [p?.deliveries ? 'Taken back' : 'Not delivered', 'bad', 'Token closed'],
-  }[p?.server] ?? (p ? ['Knows nothing', '', 'No token yet'] : none);
-  for (const [id, [value, tone = '', line = '']] of Object.entries({ google, server })) {
-    $(id).innerHTML = `<h2>${ICONS[id]}${t(NAMES[id])}</h2><b>${t(value)}</b><p>${t(line)}</p>`;
-    $(id).dataset.tone = tone;
-  }
+  const facts = {
+    google: () => (p ? [unknown ? 'Unknown' : p.google, unknown ? '' : tones[p.google], unknown ? 'Google does not document it' : money[p.money]] : none),
+    server: () => ({
+      received: ['Not delivered', 'wait', 'Has the token'],
+      delivered: ['Delivered', p?.finished ? 'good' : 'wait', p?.finished ? 'Finished' : 'Not finished'],
+      revoked: [p?.deliveries ? 'Taken back' : 'Not delivered', 'bad', 'Token closed'],
+    }[p?.server] ?? (p ? ['Knows nothing', '', 'No token yet'] : none)),
+  };
+  const [value, tone = '', line = ''] = facts[id]();
+  const [title, big, small] = $(id).children;
+  write(title, ICONS[id] + t(NAMES[id]));
+  write(big, t(value));
+  write(small, t(line));
+  $(id).dataset.tone = tone;
+}
+function drawSides(ids = ['app', 'google', 'server']) {
+  for (const id of ids) if (id === 'app') drawApp(); else drawSide(id);
+}
+// A jump along the tape shows the result at once, without playing the way there.
+function atOnce(draw) {
+  instant = true;
+  $('stage').classList.add('instant');
+  $('stage').getAnimations({ subtree: true }).forEach((item) => { if (!(item instanceof CSSAnimation)) item.cancel(); });
+  draw();
+  void $('stage').offsetWidth;
+  $('stage').classList.remove('instant');
+  instant = false;
 }
 
 // Wires and the message on them follow the real places of the three sides, so any layout works.
-function route(from, to) {
+const WIRES = [['app', 'google'], ['app', 'server'], ['google', 'server']];
+function places() {
   const stage = $('stage').getBoundingClientRect();
   const [app, google, server] = ['app', 'google', 'server'].map((id) => {
     const { left, right, top, bottom } = $(id).getBoundingClientRect();
     const box = { left: left - stage.left, right: right - stage.left, top: top - stage.top, bottom: bottom - stage.top };
     return { ...box, x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
   });
-  const narrow = google.right <= server.left;
-  const other = from === 'app' ? to : from;
-  const side = other === 'google' ? google : server;
-  let line;
-  if (from !== 'app' && to !== 'app') line = narrow ? [google.right, google.bottom - 18, server.left, server.bottom - 18] : [google.x, google.bottom, server.x, server.top];
-  else line = narrow ? [side.x, app.top, side.x, side.bottom] : [app.right, side.y, side.left, side.y];
-  const forward = from === 'app' || from === 'google' && to === 'server';
-  return forward ? line : [line[2], line[3], line[0], line[1]];
+  return { app, google, server, narrow: google.right <= server.left };
 }
-const WIRES = [['app', 'google'], ['app', 'server'], ['google', 'server']];
+// The points of a wire, always in the order of WIRES. `w` and `h` are half of the message:
+// it starts hidden behind the sender and stops just before the receiver.
+function wire(pair, back, w = 0, h = 0) {
+  const { app, google, server, narrow } = places();
+  const gap = w ? 8 : 0;
+  const ends = (from, to, half) => {
+    const way = Math.sign(to - from);
+    return back ? [from + way * (half + gap), to + way * half] : [from - way * half, to - way * (half + gap)];
+  };
+  if (pair === WIRES[2]) {
+    if (!narrow) return ends(google.bottom, server.top, h).map((y) => [google.x, y]);
+    // Side by side there is no room between the cards, so the wire goes below them.
+    const lane = (google.bottom + app.top) / 2;
+    const line = [[google.x, google.bottom - h], [google.x, lane], [server.x, lane], [server.x, server.bottom - h]];
+    return !w ? line : back ? line.slice(1) : line.slice(0, 3);
+  }
+  const side = pair === WIRES[0] ? google : server;
+  if (narrow) return ends(app.top, side.bottom, h).map((y) => [side.x, y]);
+  return ends(app.right, side.left, w).map((x) => [x, side.y]);
+}
 function drawWires() {
   const { from, to } = now();
   for (const pair of WIRES) {
     const line = $(pair.join('-'));
-    route(...pair).forEach((value, index) => line.setAttribute(['x1', 'y1', 'x2', 'y2'][index], value));
+    line.setAttribute('points', wire(pair).join(' '));
     line.classList.toggle('on', pair.includes(from) && pair.includes(to));
   }
 }
-function drawPacket(moving) {
+function route() {
+  const { from, to } = now();
+  const pair = WIRES.find((item) => item.includes(from) && item.includes(to));
+  const back = pair[0] !== from;
+  const points = wire(pair, back, $('packet').offsetWidth / 2, $('packet').offsetHeight / 2);
+  return back ? points.reverse() : points;
+}
+function frames(points) {
+  const lengths = points.map((point, index) => (index ? Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) : 0));
+  const total = lengths.reduce((sum, length) => sum + length, 0) || 1;
+  let passed = 0;
+  return points.map(([x, y], index) => ({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, offset: Math.min(1, (passed += lengths[index]) / total) }));
+}
+function drawPacket() {
   const { from, to, tag, tone } = now();
   const packet = $('packet');
-  if (moving !== undefined) packet.getAnimations().forEach((item) => item.cancel());
   packet.hidden = !(from && to);
-  for (const id of ['app', 'google', 'server']) $(id).classList.toggle('live', !to && from === id);
   if (packet.hidden) return;
-  const [x1, y1, x2, y2] = route(from, to);
-  const angle = Math.round(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI);
+  const { narrow } = places();
+  const turn = [from, to].includes('app') ? (narrow ? [90, -90] : [180, 0]) : narrow ? [180, 0] : [-90, 90];
+  const angle = turn[from === 'app' || from === 'google' && to === 'server' ? 1 : 0];
   const arrow = svg('M4 12h16M14 6l6 6-6 6', `style="rotate:${angle}deg"`);
-  packet.innerHTML = Math.abs(angle) === 180 ? arrow + t(tag) : t(tag) + arrow;
+  packet.innerHTML = angle === 180 ? arrow + t(tag) : t(tag) + arrow;
   if (tone) packet.dataset.tone = tone; else delete packet.dataset.tone;
-  const place = (x, y) => `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-  const middle = place((x1 + x2) / 2, (y1 + y2) / 2);
-  packet.style.transform = middle;
-  if (moving && !calm.matches) {
-    packet.animate([{ transform: `${place(x1, y1)} scale(.5)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: middle }], { duration: 650, easing: 'cubic-bezier(.23,1,.32,1)' });
-  }
+  const way = frames(route());
+  packet.style.transform = way.at(-1).transform;
+  // A resize or another language bends the way of a flying message, but does not stop it.
+  flight?.effect.setKeyframes(way);
+}
+function ring(id) {
+  if (!calm.matches) $(id).animate([{ boxShadow: '0 0 0 2px var(--ink)' }, { boxShadow: '0 0 0 2px var(--ink)', offset: .3 }, { boxShadow: '0 0 0 12px transparent' }], { duration: 520, easing: 'ease-out' });
 }
 
+function drawText() {
+  const { text, from, to } = now();
+  write($('text'), `${from ? `<span class="sr">${t(NAMES[from])}${to ? ` → ${t(NAMES[to])}` : ''}: </span>` : ''}${t(text)}`);
+}
 function drawControls() {
-  const { state, text, from, to } = now();
-  $('text').innerHTML = `${from ? `<span class="sr">${t(NAMES[from])}${to ? ` → ${t(NAMES[to])}` : ''}: </span>` : ''}${t(text)}`;
+  const { state, text } = now();
   const over = isLast() && !playing;
   $('play').innerHTML = playing ? ICONS.pause : ICONS.play;
   $('play').ariaLabel = $('play').title = t(playing ? 'Pause' : over ? 'Play from the start' : 'Play');
@@ -467,10 +582,12 @@ function drawControls() {
   $('range').setAttribute('aria-valuetext', t(text));
   // Nothing has happened yet, so there is nothing to wind. Offer a show instead.
   const fresh = tape.length === 1 && !state.purchase && !state.owned;
-  document.querySelector('.keys').hidden = fresh;
+  $('keys').hidden = fresh;
   $('demo').hidden = !fresh;
+  $('player').classList.toggle('fresh', fresh);
   for (const id of ['closes', 'forgets']) $(id).checked = state[id];
   $('breaks').disabled = !free();
+  $('screen').querySelectorAll('button, input').forEach((item) => { item.disabled = !free() || item === buy && !Simulator.can(state, 'buy'); });
   // These buttons never move or vanish. A grey one is not possible at this moment.
   const p = state.purchase;
   const stuck = p?.google === 'PENDING' || p?.google === 'PURCHASED' && !p.finished;
@@ -478,43 +595,90 @@ function drawControls() {
     item.disabled = !free() || !Simulator.can(state, item.dataset.act);
     item.classList.toggle('hot', item.dataset.act === 'wait' && !item.disabled && stuck);
   });
-  $('nudge').hidden = !document.querySelector('#events .hot');
-  $('nudge').textContent = t(EVENTS.wait);
-  $('skip').hidden = playing || Boolean(now().rest);
+  $('keys').classList.toggle('stuck', Boolean(document.querySelector('#events .hot')));
+  $('skip').disabled = playing || Boolean(now().rest);
+  $('pressed').classList.add('none');
 }
 function drawCases() {
   $('cases').innerHTML = ENDINGS.map(({ id, title }) =>
     `<li><button type="button" data-case="${id}" ${id === watched ? 'aria-current="true"' : ''}>${seen.has(id) ? `${ICONS.good}<span class="sr">${t('Seen')}: </span>` : ''}${t(title)}</button></li>`).join('');
 }
-function draw(moving = false) {
-  drawPhone(); drawSides(); drawWires(); drawPacket(moving); drawControls();
+function drawAll() {
+  drawSides(); drawWires(); drawPacket(); drawText(); drawControls();
 }
 
+function arrive() {
+  const { ending, state } = now();
+  Object.assign(view, { app: state, google: state, server: state });
+  drawSides();
+  if (ending && !seen.has(ending)) { seen.add(ending); drawCases(); }
+  if (playing && isLast()) playing = false;
+  drawControls();
+  if (focusLater && free()) phoneButton()?.focus({ preventScroll: true });
+  focusLater = false;
+  schedule();
+}
+function land() {
+  if (!flight) return;
+  flight.onfinish = null;
+  flight.cancel();
+  flight = null;
+  ring(now().to);
+  arrive();
+}
 function show(index) {
-  const forward = index > at;
+  const forward = index === at + 1;
+  land();
   document.querySelectorAll('.tap').forEach((item) => item.classList.remove('tap'));
   at = index;
-  const { ending } = now();
-  if (ending && !seen.has(ending)) { seen.add(ending); drawCases(); }
-  draw(forward);
+  const { from, to, tag, text, state } = now();
+  since = performance.now();
+  left = Math.max(1900, t(text).length * 42);
+  for (const id of ['app', 'google', 'server']) $(id).classList.toggle('live', !to && from === id);
+  drawWires();
+  drawText();
+  if (!forward) { atOnce(() => { drawPacket(); arrive(); }); return; }
+  drawPacket();
+  if (!(from && to) || calm.matches) { arrive(); return; }
+  flight = $('packet').animate(frames(route()), { duration: FLIGHT, easing: EASE });
+  flight.onfinish = land;
+  // The sender changes as the message leaves. Google's own window opens only when Google has heard.
+  if (tag !== 'Buy') { view[from] = state; drawSides([from]); }
+  drawControls();
 }
 // On a small screen the panel is out of sight, so the player names the button that is being pressed.
-function press(name) {
-  if (EVENTS[name]) { $('nudge').hidden = false; $('nudge').textContent = t(EVENTS[name]); }
-  document.querySelectorAll(`.sheet [data-act=${name}], #events [data-act=${name}], .view:not([inert]) [data-act=${name}]${EVENTS[name] ? ', #nudge' : ''}`).forEach((item) => item.classList.add('tap'));
+function press(name, done) {
+  const tap = () => {
+    document.querySelectorAll(`.app.open .sheet [data-act=${name}], #events [data-act=${name}], .view:not([inert]) [data-act=${name}], #pressed:not(.none)`).forEach((item) => item.classList.add('tap'));
+    timer = setTimeout(done, 240);
+  };
+  if (!EVENTS[name]) { tap(); return; }
+  $('pressed').textContent = t(EVENTS[name]);
+  $('pressed').classList.remove('none');
+  timer = setTimeout(tap, $('pressed').offsetParent ? 700 : 0);
 }
 function schedule() {
   clearTimeout(timer);
-  if (!playing) return;
-  if (isLast()) { playing = false; draw(); return; }
-  const reading = Math.max(1500, t(now().text).length * 42);
+  if (!playing || flight || isLast()) return;
   timer = setTimeout(() => {
+    const next = () => show(at + 1);
     const { action } = tape[at + 1];
-    if (action) press(action);
-    timer = setTimeout(() => { show(at + 1); schedule(); }, action ? 800 : 0);
-  }, reading);
+    if (action) press(action, next); else next();
+  }, Math.max(300, left - (performance.now() - since)));
 }
-function setPlaying(value) { playing = value; draw(); schedule(); }
+function setPlaying(value) {
+  playing = value;
+  if (playing) {
+    since = performance.now();
+    flight?.play();
+  } else {
+    left -= performance.now() - since;
+    if (flight) { flight.pause(); flight.currentTime = Number(flight.currentTime); }
+    document.querySelectorAll('.tap').forEach((item) => item.classList.remove('tap'));
+  }
+  drawControls();
+  schedule();
+}
 function look(index) {
   playing = false;
   clearTimeout(timer);
@@ -523,13 +687,12 @@ function look(index) {
 
 function begin(state, text, names = []) {
   clearTimeout(timer);
+  if (flight) { flight.onfinish = null; flight.cancel(); flight = null; }
+  playing = false;
   tape = [{ from: null, to: null, text, state, rest: true }];
-  at = 0;
-  shown = { screen: '', owned: state.shown };
   for (const name of names) tape.push(...Simulator.act(tape.at(-1).state, name));
   playing = names.length > 0;
-  draw();
-  schedule();
+  show(0);
 }
 function restart() {
   watched = null;
@@ -548,27 +711,28 @@ function act(name) {
   if (!free()) return;
   const steps = Simulator.act(now().state, name);
   if (!steps.length) return;
-  const { state } = now();
   // A new purchase starts a new tape, or the old one would grow for ever.
   if (name === 'buy' && at) { tape = [now()]; at = 0; }
   tape = [...tape.slice(0, at + 1), ...steps];
   if (watched) { watched = null; drawCases(); }
   playing = steps.length > 1;
+  // The pressed button dies, so the focus goes on: to the player, or to what opens on the phone.
+  focusLater = !playing;
   show(at + 1);
-  schedule();
+  if (playing) $('play').focus({ preventScroll: true });
   reveal();
-  // The pressed button may be gone, so the focus goes on.
-  if (document.activeElement === document.body || document.activeElement.disabled) (playing ? $('play') : phoneButton())?.focus({ preventScroll: true });
 }
-const phoneButton = () => $('screen').querySelector($('screen').querySelector('.sheet') ? '.sheet input:checked, .sheet .pill' : 'button:not(:disabled)');
+const phoneButton = () => $('screen').querySelector(app.classList.contains('open') ? '.sheet input:checked, .sheet .pill' : '.view:not([inert]) button:not(:disabled)');
 function set(change) {
-  tape = [...tape.slice(0, at), { ...now(), state: { ...now().state, ...change } }];
+  const state = { ...now().state, ...change };
+  tape = [...tape.slice(0, at), { ...now(), state }];
+  Object.assign(view, { app: state, google: state, server: state });
   if (watched) { watched = null; drawCases(); }
   drawControls();
 }
 function reveal() {
   const { top, bottom } = $('stage').getBoundingClientRect();
-  if (top < -40 || bottom > innerHeight + 120) $('sim').scrollIntoView({ block: 'start' });
+  if (top < -4 || bottom > Math.min(innerHeight, $('player').getBoundingClientRect().top)) $('sim').scrollIntoView({ block: 'start' });
 }
 
 $('events').insertAdjacentHTML('beforeend', Object.keys(EVENTS).map((name) => button(name, '')).join(''));
@@ -581,16 +745,22 @@ document.addEventListener('click', (event) => {
   }
 });
 $('play').addEventListener('click', () => {
-  if (!playing && isLast()) show(0);
+  if (!playing && isLast() && !flight) show(0);
   setPlaying(!playing);
 });
 $('back').addEventListener('click', () => { if (at) look(at - 1); });
 $('next').addEventListener('click', () => { if (!isLast()) look(at + 1); });
 $('skip').addEventListener('click', () => {
   look(tape.findIndex((step, index) => index > at && step.rest));
-  (phoneButton() ?? $('play')).focus({ preventScroll: true });
+  $('play').focus({ preventScroll: true });
 });
-$('range').addEventListener('input', () => look(Number($('range').value)));
+$('range').addEventListener('input', () => {
+  playing = false;
+  clearTimeout(timer);
+  land();
+  at = -2;
+  show(Number($('range').value));
+});
 $('reset').addEventListener('click', () => { restart(); phoneButton().focus({ preventScroll: true }); });
 $('screen').addEventListener('change', (event) => set({ card: event.target.value }));
 for (const id of ['closes', 'forgets']) $(id).addEventListener('change', () => set({ [id]: $(id).checked }));
@@ -632,7 +802,9 @@ $('lang').addEventListener('click', () => {
   history.replaceState(null, '', url);
   drawLanguage();
   drawTheme();
-  draw();
+  instant = true;
+  drawAll();
+  instant = false;
   drawCases();
 });
 
