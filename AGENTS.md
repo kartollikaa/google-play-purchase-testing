@@ -79,7 +79,7 @@ https://raw.githubusercontent.com/kartollikaa/google-play-purchase-testing/main/
 - One fact lives in one file; the others link to it. A general claim needs a link to its source or a label.
 - Use only invented data: `com.example.app`, `example.com`, `credits_pack`, `GPA.0000-0000-0000-00000`. No real product, account, token or path.
 - Write plain English. Give every picture a text equivalent.
-- The site in `docs/index.html` repeats the main facts for people. When a rule or a state changes in the text, change `docs/simulator.js` too.
+- The site in `docs/index.html` repeats the main facts for people. When a rule or a state changes in the text, change `docs/simulator.js` too. Its Russian text is in `docs/ru.js`, keyed by the English text.
 - Run the checks before you commit:
 
 ```sh

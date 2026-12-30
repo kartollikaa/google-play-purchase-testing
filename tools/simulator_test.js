@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const { CARDS, actions, start, can, act } = require(process.argv[2] ?? '../docs/simulator.js');
 
+const RU = require('../docs/ru.js');
+
 const page = fs.readFileSync(path.join(__dirname, '../docs/index.html'), 'utf8');
 const TROUBLES = ['none', 'close', 'forget'];
 
@@ -41,6 +43,19 @@ function walk(visit) {
 }
 
 const tests = {
+  'every text of the site has a Russian version'() {
+    const texts = new Set(CARDS.map(({ name }) => name));
+    CARDS.forEach(({ id }) => act({ ...start(), screen: 'cards' }, 'card', id).forEach((step) => texts.add(step.text)));
+    walk((step) => texts.add(step.text));
+    const [body, script] = page.split('<body>')[1].split('<script src="simulator.js">');
+    for (const [, text] of body.matchAll(/>([^<>]*[a-z][^<>]*)</g)) texts.add(text.replace('&nbsp;', '').trim());
+    for (const [, text] of body.matchAll(/aria-label="([^"]+)"/g)) texts.add(text);
+    for (const [, text] of script.matchAll(/(?<![\w])'([A-Z][^'\n]*[a-z][^'\n]*)'/g)) if (!/^[MA][\d.]/.test(text)) texts.add(text);
+    ['GitHub', 'Google Play', 'Turn on JavaScript to use the sandbox.', 'Русский', 'English', 'Escape'].forEach((text) => texts.delete(text));
+    assert.ok(texts.size > 120, `only ${texts.size} texts`);
+    assert.deepEqual([...texts].filter((text) => !RU[text]), []);
+    assert.deepEqual(Object.keys(RU).filter((text) => !texts.has(text) && !/^(done|chosen|to|\{.*)$/.test(text)), []);
+  },
   'the product is delivered only for a paid purchase, and once per token'() {
     const visited = walk(({ state }, before) => {
       const { purchase } = state;
@@ -67,6 +82,14 @@ const tests = {
     const { state, endings } = play('approve', 'close', 'buy', 'pay', 'reopen', 'again');
     assert.equal(state.owned, 1);
     assert.deepEqual(endings, ['restart', 'twice']);
+  },
+  'a message from Google delivers while the app stays closed'() {
+    const { state, endings } = play('approve', 'close', 'buy', 'pay', 'skip');
+    assert.deepEqual([state.screen, state.owned, state.purchase.finished, endings], ['home', 1, true, ['restart']]);
+  },
+  'the same token finishes a purchase the server forgot'() {
+    const { state } = play('approve', 'forget', 'buy', 'pay', 'again');
+    assert.deepEqual([state.owned, state.purchase.deliveries, state.purchase.finished], [1, 1, true]);
   },
   'an unfinished purchase blocks the next one, then the money goes back'() {
     assert.equal(play('approve', 'forget', 'buy', 'pay', 'buy').state.screen, 'owned');

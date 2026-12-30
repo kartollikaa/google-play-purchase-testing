@@ -72,7 +72,7 @@ const Simulator = (() => {
         if (unfinished(r.state)) {
           r.step('google', 'app', 'You already own this item. The last purchase was never finished.', { screen: 'owned' }, { tone: 'bad' });
         } else {
-          r.step('app', 'google', 'Google Play opens its own window. The app cannot see inside.', { screen: 'pay', notice: '' });
+          r.step('app', 'google', 'Google Play opens its own window. The app cannot see inside.', { screen: 'pay', notice: '', purchase: null });
         }
       },
     },
@@ -102,11 +102,11 @@ const Simulator = (() => {
         const { card, trouble } = r.state;
         r.step(null, 'google', 'The test bank is thinking.', { screen: 'busy' });
         if (card === 'decline') {
-          r.step('google', null, 'The card was declined. Only this window says why.', { screen: 'declined', purchase: null }, { tone: 'bad' });
+          r.step('google', null, 'The card was declined. The app may not learn why.', { screen: 'declined', purchase: null }, { tone: 'bad' });
           return;
         }
         const pending = card.startsWith('slow');
-        r.step('google', 'app', pending ? 'Here is a token. The money has not arrived.' : 'Here is a token.', {
+        r.step('google', 'app', pending ? 'A token, but no money yet. A web app cannot tell the difference.' : 'Here is a token, the key of this purchase.', {
           screen: trouble === 'close' ? 'busy' : 'shop', notice: 'checking',
           purchase: {
             card, google: pending ? 'PENDING' : 'PURCHASED', money: pending ? 'waiting' : 'received',
@@ -114,7 +114,7 @@ const Simulator = (() => {
           },
         });
         if (trouble === 'close') {
-          r.step('app', null, 'The app closed. Your server knows nothing about the purchase.', { screen: 'home', notice: '' }, { tone: 'bad' });
+          r.step('app', null, 'The app closed before it sent the token. Your server does not know yet.', { screen: 'home', notice: '' }, { tone: 'bad' });
         } else {
           send(r, 'paid');
         }
@@ -129,8 +129,8 @@ const Simulator = (() => {
           send(r, 'restart');
         } else {
           const delivered = r.state.purchase.server === 'delivered';
-          r.step('google', 'app', delivered && !r.state.purchase.finished ? 'Yes, one. The server already knows it.' : 'No. Nothing to pick up.');
-          r.step('server', 'app', delivered ? 'The product is here.' : 'There is no paid purchase.', { notice: delivered ? 'paid' : 'failed' }, { tone: delivered ? 'good' : 'bad' });
+          r.step('google', 'app', 'No. Nothing to pick up.');
+          r.step('server', 'app', delivered ? 'The product is here.' : 'There is no paid purchase.', { notice: delivered ? 'paid' : r.state.purchase.money === 'returned' ? 'returned' : 'failed' }, { tone: delivered ? 'good' : 'bad' });
         }
       },
     },
@@ -151,12 +151,14 @@ const Simulator = (() => {
             r.step('google', 'server', 'No: CANCELLED. Nothing was delivered, so there is nothing to take back.',
               { purchase: { server: 'revoked' }, notice: open(r.state) ? 'failed' : '' }, { tone: 'bad', ending: 'slowDeclined' });
           }
+        } else if (purchase.server === null) {
+          r.step('google', 'server', 'There is a new purchase. Here is its token.', { purchase: { server: 'received' } });
+          check(r, 'restart');
         } else if (!purchase.finished) {
-          const delivered = purchase.server === 'delivered';
-          r.step('google', null, 'Three minutes passed and nobody finished the purchase. Google returns the money.',
+          r.step('google', 'server', 'Three minutes passed, the limit for a tester. The purchase is not finished, so the money goes back.',
             { purchase: { google: 'CANCELLED', money: 'returned' } }, { tone: 'bad' });
-          r.step('server', null, delivered ? 'The server takes the product back.' : 'The buyer has the money back and no product.', {
-            owned: r.state.owned - (delivered ? 1 : 0), purchase: { server: 'revoked' }, notice: open(r.state) ? 'returned' : '',
+          r.step('server', null, 'The server takes the product back.', {
+            owned: r.state.owned - 1, purchase: { server: 'revoked' }, notice: open(r.state) ? 'returned' : '',
           }, { tone: 'bad', ending: 'late' });
         } else {
           r.step('google', 'server', 'The buyer disputes the payment. Do you agree to a refund?', { purchase: { disputed: true } }, { tone: 'wait' });
@@ -171,6 +173,9 @@ const Simulator = (() => {
         r.step('app', 'server', 'Here is the same token again.');
         r.step('server', null, server === 'delivered' ? 'I know this token. Nothing new is delivered.' : 'This token is closed. Nothing is delivered.', {},
           { tone: 'good', ending: server === 'delivered' ? 'twice' : undefined });
+        if (unfinished(r.state) && server === 'delivered') {
+          r.step('server', 'google', 'But I forgot to finish it. Now the purchase is finished.', { purchase: { finished: true } }, { tone: 'good' });
+        }
       },
     },
     refund: {
