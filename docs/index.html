@@ -65,7 +65,7 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .wires{position:absolute;fill:none;inset:0;width:100%;height:100%;stroke:var(--line);stroke-width:2;pointer-events:none}
 .wires polyline{transition:stroke .16s}
 .wires .on{stroke:var(--ink)}
-.instant,.instant *{transition:none!important}
+.instant,.instant :is(*,.dim,.sheet){transition:none!important}
 .packet{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--ink);color:var(--on-ink);font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
 .packet[data-tone]{color:var(--ink)}
 .packet[data-tone=good]{background:var(--good)}.packet[data-tone=wait]{background:var(--wait)}.packet[data-tone=bad]{background:var(--bad)}
@@ -94,6 +94,7 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .notice{display:flex;align-items:center;gap:7px;align-self:center;min-height:28px;margin-bottom:14px;padding:4px 12px;border-radius:99px;background:var(--chip);font-size:14px;font-weight:500;transition:opacity .2s,background-color .2s}
 .notice[data-tone=good]{background:var(--good)}.notice[data-tone=wait]{background:var(--wait)}.notice[data-tone=bad]{background:var(--bad)}
 .notice.none{opacity:0}
+.notice span{display:flex;align-items:center;gap:7px}
 .pill{display:block;width:100%;min-height:48px;padding:10px 20px;border-radius:24px;background:var(--ink);color:var(--on-ink);font-weight:600;text-align:center;transition:scale .16s var(--ease),background-color .2s,color .2s}
 .pill:active:not(:disabled){scale:.97}
 .pill.more{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
@@ -102,7 +103,7 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .sheet{position:absolute;inset:auto 0 0;max-height:100%;overflow:hidden auto;scrollbar-width:none;border-radius:26px 26px 0 0;background:var(--tile);transform:translateY(100%);visibility:hidden;transition:transform .22s cubic-bezier(.32,.72,0,1),visibility 0s .22s}
 .open .dim{opacity:1}
 .open .sheet{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s}
-.away :is(.dim,.sheet){transition:none;transition-delay:.3s}
+.away :is(.dim,.sheet){transition:transform 0s .3s,opacity 0s .3s,visibility 0s .3s!important}
 #paper{padding:18px 16px 8px}
 #paper>:not(.pill,.out){margin-left:6px;margin-right:6px}
 .sum{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:18px;line-height:24px;font-weight:600}
@@ -213,9 +214,9 @@ h1{font-size:19px;line-height:26px}
 .part h2{font-size:24px;line-height:30px}
 }
 @media(max-width:700px) and (max-height:790px){
-.stage{row-gap:44px}
+.stage{row-gap:52px}
 .side{height:92px;padding-top:10px}
-.phone{height:372px}
+.phone{height:364px}
 .ways label{min-height:33px}
 .sheet .pill{min-height:44px;padding:8px}.out{min-height:38px}
 .goods>svg{width:64px;height:64px;padding:14px;border-radius:20px;margin-bottom:8px}
@@ -398,7 +399,7 @@ const SHEETS = {
 $('screen').innerHTML = `<div class="view home">${button('reopen', `<span>${ICONS.gift}</span><b id="home"></b>`, 'icon')}</div>
   <div class="app"><div class="view shop"><p id="name"></p>
     <div class="goods">${ICONS.gift}<h3 id="product"></h3><p class="mut">$0.99</p><p class="own" id="own"></p></div>
-    <p class="notice" id="notice"></p>${button('buy', '', 'pill')}</div>
+    <p class="notice" id="notice"><span></span></p>${button('buy', '<span></span>', 'pill')}</div>
   <div class="dim"></div><div class="sheet" id="sheet" role="dialog"><div id="paper"></div></div></div>`;
 for (const id of ['google', 'server']) $(id).innerHTML = '<h2></h2><b></b><p></p>';
 const [home, app, shop] = ['.home', '.app', '.shop'].map((name) => $('screen').querySelector(name));
@@ -406,13 +407,13 @@ const buy = shop.querySelector('.pill');
 
 // Elements stay in place and only their content changes, so that a change can be seen as one.
 const written = new WeakMap();
-function write(item, html) {
+function write(item, html, from = 0) {
   if (written.get(item) === html) return false;
   const first = !written.has(item);
   written.set(item, html);
   item.innerHTML = html;
   item.getAnimations().forEach((old) => { if (old.id === 'write') old.cancel(); });
-  if (!instant && !first) item.animate([{ opacity: 0 }, { opacity: 1 }], { id: 'write', duration: 180, easing: 'ease-out' });
+  if (!instant && !first) item.animate([{ opacity: from }, { opacity: 1 }], { id: 'write', duration: 180, easing: 'ease-out' });
   return true;
 }
 
@@ -431,7 +432,7 @@ function drawSheet(state) {
   const height = sheet.offsetHeight;
   sheet.getAnimations().forEach((old) => { if (old.id === 'height') old.cancel(); });
   sheet.setAttribute('aria-label', t('Payment window'));
-  const changed = write($('paper'), SHEETS[state.screen]());
+  const changed = write($('paper'), SHEETS[state.screen](), .4);
   if (changed && wasOpen && !instant && !calm.matches) {
     sheet.animate([{ height: `${height}px` }, { height: `${sheet.offsetHeight}px` }], { id: 'height', duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
   }
@@ -455,8 +456,8 @@ function drawApp() {
   write($('own'), `${t('Owned')}: ${state.shown}`);
   if (more && !instant) $('own').animate([{ background: 'var(--good)' }, { background: 'var(--good)', offset: .6 }, { background: 'transparent' }], 1600);
   $('notice').classList.toggle('none', !notice);
-  if (notice) { write($('notice'), (ICONS[tone] ?? '') + t(notice)); $('notice').dataset.tone = tone; }
-  write(buy, t(waiting ? 'Waiting…' : state.shown ? 'Buy again' : 'Buy'));
+  if (notice) { write($('notice').firstChild, (ICONS[tone] ?? '') + t(notice)); $('notice').dataset.tone = tone; }
+  write(buy.firstChild, t(waiting ? 'Waiting…' : state.shown ? 'Buy again' : 'Buy'));
   buy.className = `pill${idle ? ' idle' : state.shown ? ' more' : ''}`;
   drawSheet(state);
 }
@@ -464,18 +465,17 @@ function drawApp() {
 function drawSide(id) {
   const state = view[id];
   const p = state.purchase;
-  const none = ['No purchase'];
   const money = { waiting: 'No money yet', received: 'Money received', failed: 'The money never came', returned: 'Money returned' };
   // Google does not document the state of a purchase refunded without revoke.
   const unknown = p?.money === 'returned' && p.google === 'PURCHASED';
   const tones = { PENDING: 'wait', PURCHASED: 'good', CANCELLED: 'bad' };
   const facts = {
-    google: () => (p ? [unknown ? 'Unknown' : p.google, unknown ? '' : tones[p.google], unknown ? 'Google does not document it' : money[p.money]] : none),
+    google: () => (p ? [unknown ? 'Unknown' : p.google, unknown ? '' : tones[p.google], unknown ? 'Google does not document it' : money[p.money]] : ['No purchase']),
     server: () => ({
       received: ['Not delivered', 'wait', 'Has the token'],
       delivered: ['Delivered', p?.finished ? 'good' : 'wait', p?.finished ? 'Finished' : 'Not finished'],
       revoked: [p?.deliveries ? 'Taken back' : 'Not delivered', 'bad', 'Token closed'],
-    }[p?.server] ?? (p ? ['Knows nothing', '', 'No token yet'] : none)),
+    }[p?.server] ?? ['Knows nothing', '', 'No token yet']),
   };
   const [value, tone = '', line = ''] = facts[id]();
   const [title, big, small] = $(id).children;
@@ -523,7 +523,9 @@ function wire(pair, back, w = 0, h = 0) {
     // Side by side there is no room between the cards, so the wire goes below them.
     const lane = (google.bottom + app.top) / 2;
     const line = [[google.x, google.bottom - h], [google.x, lane], [server.x, lane], [server.x, server.bottom - h]];
-    return !w ? line : back ? line.slice(1) : line.slice(0, 3);
+    if (!w) return line;
+    // It stops before the corner, or it would look like a message between the phone and the card.
+    return back ? [[google.x + 36, lane], ...line.slice(2)] : [...line.slice(0, 2), [server.x - 36, lane]];
   }
   const side = pair === WIRES[0] ? google : server;
   if (narrow) return ends(app.top, side.bottom, h).map((y) => [side.x, y]);
@@ -565,6 +567,14 @@ function drawPacket() {
   packet.style.transform = way.at(-1).transform;
   // A resize or another language bends the way of a flying message, but does not stop it.
   flight?.effect.setKeyframes(way);
+}
+// The previous message fades where it stopped, while the next one sets off.
+function fadeOld() {
+  if ($('packet').hidden) return;
+  const old = $('packet').cloneNode(true);
+  old.removeAttribute('id');
+  $('packet').before(old);
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out' }).finished.catch(() => {}).then(() => old.remove());
 }
 function ring(id) {
   if (!calm.matches) $(id).animate([{ boxShadow: '0 0 0 2px var(--ink)' }, { boxShadow: '0 0 0 2px var(--ink)', offset: .3 }, { boxShadow: '0 0 0 12px transparent' }], { duration: 520, easing: 'ease-out' });
@@ -651,6 +661,7 @@ function show(index) {
   left = Math.max(1900, t(text).length * 42);
   for (const id of ['app', 'google', 'server']) $(id).classList.toggle('live', !to && from === id);
   drawWires();
+  if (forward) fadeOld();
   if (!forward) { atOnce(() => { drawText(); drawPacket(); arrive(); }); return; }
   drawText();
   drawPacket();
