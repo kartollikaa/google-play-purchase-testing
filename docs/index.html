@@ -93,6 +93,7 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .notice.none{visibility:hidden}
 .pill{display:block;width:100%;min-height:48px;padding:10px 20px;border-radius:24px;background:var(--ink);color:var(--on-ink);font-weight:600;text-align:center;transition:scale .16s var(--ease)}
 .pill:active:not(:disabled){scale:.97}
+.pill.more{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .pill.idle{background:var(--chip);color:var(--mut)}
 .dim{position:absolute;inset:0;background:var(--scrim);animation:fade .2s}
 .sheet{position:absolute;inset:auto 0 0;max-height:100%;overflow-y:auto;padding:18px 16px 8px;border-radius:26px 26px 0 0;background:var(--tile);animation:rise .3s var(--ease)}
@@ -118,11 +119,11 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 #text{min-height:56px;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em;text-wrap:pretty}
 .keys{display:flex;align-items:center;gap:4px;margin:6px -10px 0}
 .keys button{display:grid;place-items:center;min-width:44px;height:44px;border-radius:12px;font-size:20px}
-.keys button:hover:not(:disabled){background:var(--chip)}
-.keys button:disabled{color:var(--faint);opacity:.6}
+.keys button:hover:not(:disabled,[aria-disabled=true]){background:var(--chip)}
+.keys :is(button:disabled,[aria-disabled=true]){cursor:default;color:var(--faint);opacity:.6}
 [hidden]{display:none!important}
-#demo,#nudge{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;padding:0 18px;border-radius:22px;background:var(--chip);font-size:15px;font-weight:600}
-#demo{margin-bottom:6px}#nudge{display:none}
+#demo,#skip,#nudge{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;padding:0 18px;border-radius:22px;background:var(--chip);font-size:15px;font-weight:600}
+#demo,#skip{margin-bottom:6px}#nudge{display:none}
 .keys input{flex:1;height:44px;margin:0 8px;accent-color:var(--ink);cursor:pointer}
 .keys input:disabled{opacity:.35;cursor:default}
 
@@ -176,7 +177,7 @@ h1{font-size:19px;line-height:26px}
 .sim{row-gap:12px}
 .stage{grid-template:auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:52px clamp(48px,21vw,84px);height:auto}
 .sim{scroll-margin-top:12px}
-.side{min-height:120px;padding:12px 12px 30px;border-radius:18px;margin:0!important}
+.side{height:128px;min-height:0;padding:12px 12px 0;border-radius:18px;margin:0!important}
 .side h2{font-size:14px;line-height:20px;gap:6px}.side h2 svg{font-size:16px}
 .side b{margin-top:8px;font-size:16px;line-height:20px;overflow-wrap:anywhere}
 .side p{font-size:13px;line-height:17px}
@@ -228,6 +229,7 @@ h1{font-size:19px;line-height:26px}
       <button type="button" id="reset"></button>
     </div>
     <button type="button" id="demo" data-case="paid"></button>
+    <button type="button" id="skip">Go on to your move</button>
     <button type="button" id="nudge" data-act="wait">Wait a few minutes</button>
   </div>
   <div class="panel">
@@ -241,7 +243,7 @@ h1{font-size:19px;line-height:26px}
 
 <section class="part">
   <h2>Watch a ready case</h2>
-  <p>It plays by itself. Pause at any moment and go your own way.</p>
+  <p>It plays by itself. Step in at any of your moves and do something else.</p>
   <ul class="cases" id="cases"></ul>
 </section>
 
@@ -326,12 +328,14 @@ const free = () => !playing && Boolean(now().rest);
 const button = (act, label, cls = '', extra = '') => `<button type="button" class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
 
 function shop(state) {
-  const waiting = state.purchase?.google === 'PENDING';
+  // Only what the phone was told: the purchase itself is a secret of Google and the server.
+  const waiting = state.notice === 'waiting';
+  const idle = waiting || state.notice === 'checking';
   const [notice, tone] = NOTICES[state.notice] ?? [];
   return `<div class="view"><p>${t('Your app')}</p>
-    <div class="goods">${ICONS.gift}<h3>${t('Test product')}</h3><p class="mut">$0.99</p><p class="own${state.owned > shown.owned ? ' up' : ''}">${t('Owned')}: ${state.owned}</p></div>
+    <div class="goods">${ICONS.gift}<h3>${t('Test product')}</h3><p class="mut">$0.99</p><p class="own${state.shown > shown.owned ? ' up' : ''}">${t('Owned')}: ${state.shown}</p></div>
     <p class="notice${notice ? '' : ' none'}" data-tone="${tone}">${ICONS[tone] ?? ''}${notice ? t(notice) : ''}</p>
-    ${button('buy', t(waiting ? 'Waiting…' : state.purchase ? 'Buy again' : 'Buy'), waiting || state.purchase ? 'pill idle' : 'pill', waiting ? 'disabled' : '')}</div>`;
+    ${button('buy', t(waiting ? 'Waiting…' : state.shown ? 'Buy again' : 'Buy'), idle ? 'pill idle' : state.shown ? 'pill more' : 'pill', idle ? 'disabled' : '')}</div>`;
 }
 const problem = (text) => `<h3>${t('Error')}</h3><p>${t(text)}</p>${button('dismiss', t('Got it'), 'pill')}`;
 const SHEETS = {
@@ -355,21 +359,21 @@ function drawPhone() {
     : shop(state) + (sheet ? `<div class="dim"></div><div class="sheet" role="dialog" aria-label="${t('Payment window')}">${sheet(state)}</div>` : '');
   if (sheet) box.firstElementChild.inert = true;
   if (!free()) box.querySelectorAll('button, input').forEach((item) => { item.disabled = true; });
-  shown = { screen: state.screen, owned: state.owned };
+  shown = { screen: state.screen, owned: state.shown };
 }
 
 function drawSides() {
   const { state } = now();
   const p = state.purchase;
-  const none = [state.owned ? 'No new purchase' : 'No purchase'];
+  const none = ['No purchase'];
   const money = { waiting: 'No money yet', received: 'Money received', failed: 'The money never came', returned: 'Money returned' };
   // Google does not document the state of a purchase refunded without revoke.
   const unknown = p?.money === 'returned' && p.google === 'PURCHASED';
   const tones = { PENDING: 'wait', PURCHASED: 'good', CANCELLED: 'bad' };
-  const google = p ? [unknown ? 'Not documented' : p.google, unknown ? '' : tones[p.google], money[p.money]] : none;
+  const google = p ? [unknown ? 'Unknown' : p.google, unknown ? '' : tones[p.google], unknown ? 'Google does not document it' : money[p.money]] : none;
   const server = {
     received: ['Not delivered', 'wait', 'Has the token'],
-    delivered: ['Delivered', p?.finished ? 'good' : 'wait', p?.finished ? 'Purchase finished' : 'Purchase not finished'],
+    delivered: ['Delivered', p?.finished ? 'good' : 'wait', p?.finished ? 'Finished' : 'Not finished'],
     revoked: [p?.deliveries ? 'Taken back' : 'Not delivered', 'bad', 'Token closed'],
   }[p?.server] ?? (p ? ['Knows nothing', '', 'No token yet'] : none);
   for (const [id, [value, tone = '', line = '']] of Object.entries({ google, server })) {
@@ -407,7 +411,7 @@ function drawWires() {
 function drawPacket(moving) {
   const { from, to, tag, tone } = now();
   const packet = $('packet');
-  packet.getAnimations().forEach((item) => item.cancel());
+  if (moving !== undefined) packet.getAnimations().forEach((item) => item.cancel());
   packet.hidden = !(from && to);
   for (const id of ['app', 'google', 'server']) $(id).classList.toggle('live', !to && from === id);
   if (packet.hidden) return;
@@ -431,8 +435,9 @@ function drawControls() {
   $('play').innerHTML = playing ? ICONS.pause : ICONS.play;
   $('play').ariaLabel = $('play').title = t(playing ? 'Pause' : over ? 'Play from the start' : 'Play');
   $('play').disabled = tape.length === 1;
-  $('back').disabled = at === 0;
-  $('next').disabled = isLast();
+  // Not `disabled`: a button that dies under the finger drops the keyboard focus.
+  $('back').ariaDisabled = at === 0;
+  $('next').ariaDisabled = isLast();
   $('range').disabled = tape.length === 1;
   $('range').max = Math.max(1, tape.length - 1);
   $('range').value = at;
@@ -451,23 +456,30 @@ function drawControls() {
     item.classList.toggle('hot', item.dataset.act === 'wait' && !item.disabled && stuck);
   });
   $('nudge').hidden = !document.querySelector('#events .hot');
+  $('nudge').textContent = t(EVENTS.wait);
+  $('skip').hidden = playing || Boolean(now().rest);
 }
 function drawCases() {
   $('cases').innerHTML = ENDINGS.map(({ id, title }) =>
     `<li><button type="button" data-case="${id}" ${id === watched ? 'aria-current="true"' : ''}>${seen.has(id) ? `${ICONS.good}<span class="sr">${t('Seen')}: </span>` : ''}${t(title)}</button></li>`).join('');
 }
-function draw(moving) {
+function draw(moving = false) {
   drawPhone(); drawSides(); drawWires(); drawPacket(moving); drawControls();
 }
 
 function show(index) {
   const forward = index > at;
+  document.querySelectorAll('.tap').forEach((item) => item.classList.remove('tap'));
   at = index;
   const { ending } = now();
   if (ending && !seen.has(ending)) { seen.add(ending); drawCases(); }
   draw(forward);
 }
-const press = (name) => document.querySelector(`.sheet [data-act=${name}], #events [data-act=${name}], .view:not([inert]) [data-act=${name}]`)?.classList.add('tap');
+// On a small screen the panel is out of sight, so the player names the button that is being pressed.
+function press(name) {
+  if (EVENTS[name]) { $('nudge').hidden = false; $('nudge').textContent = t(EVENTS[name]); }
+  document.querySelectorAll(`.sheet [data-act=${name}], #events [data-act=${name}], .view:not([inert]) [data-act=${name}]${EVENTS[name] ? ', #nudge' : ''}`).forEach((item) => item.classList.add('tap'));
+}
 function schedule() {
   clearTimeout(timer);
   if (!playing) return;
@@ -476,7 +488,7 @@ function schedule() {
   timer = setTimeout(() => {
     const { action } = tape[at + 1];
     if (action) press(action);
-    timer = setTimeout(() => { show(at + 1); schedule(); }, action ? 600 : 0);
+    timer = setTimeout(() => { show(at + 1); schedule(); }, action ? 800 : 0);
   }, reading);
 }
 function setPlaying(value) { playing = value; draw(); schedule(); }
@@ -490,7 +502,7 @@ function begin(state, text, names = []) {
   clearTimeout(timer);
   tape = [{ from: null, to: null, text, state, rest: true }];
   at = 0;
-  shown = { screen: '', owned: state.owned };
+  shown = { screen: '', owned: state.shown };
   for (const name of names) tape.push(...Simulator.act(tape.at(-1).state, name));
   playing = names.length > 0;
   draw();
@@ -523,8 +535,9 @@ function act(name) {
   schedule();
   reveal();
   // The pressed button may be gone, so the focus goes on.
-  if (document.activeElement === document.body || document.activeElement.disabled) (playing ? $('play') : $('screen').querySelector('input:checked, button:not(:disabled)'))?.focus({ preventScroll: true });
+  if (document.activeElement === document.body || document.activeElement.disabled) (playing ? $('play') : phoneButton())?.focus({ preventScroll: true });
 }
+const phoneButton = () => $('screen').querySelector($('screen').querySelector('.sheet') ? '.sheet input:checked, .sheet .pill' : 'button:not(:disabled)');
 function set(change) {
   tape = [...tape.slice(0, at), { ...now(), state: { ...now().state, ...change } }];
   if (watched) { watched = null; drawCases(); }
@@ -548,10 +561,14 @@ $('play').addEventListener('click', () => {
   if (!playing && isLast()) show(0);
   setPlaying(!playing);
 });
-$('back').addEventListener('click', () => look(at - 1));
-$('next').addEventListener('click', () => look(at + 1));
+$('back').addEventListener('click', () => { if (at) look(at - 1); });
+$('next').addEventListener('click', () => { if (!isLast()) look(at + 1); });
+$('skip').addEventListener('click', () => {
+  look(tape.findIndex((step, index) => index > at && step.rest));
+  (phoneButton() ?? $('play')).focus({ preventScroll: true });
+});
 $('range').addEventListener('input', () => look(Number($('range').value)));
-$('reset').addEventListener('click', restart);
+$('reset').addEventListener('click', () => { restart(); phoneButton().focus({ preventScroll: true }); });
 $('screen').addEventListener('change', (event) => set({ card: event.target.value }));
 for (const id of ['closes', 'forgets']) $(id).addEventListener('change', () => set({ [id]: $(id).checked }));
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') act('close'); });

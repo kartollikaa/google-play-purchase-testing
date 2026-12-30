@@ -90,6 +90,18 @@ const tests = {
     assert.deepEqual(steps.map(({ rest = false }) => rest), [...Array(steps.length - 1).fill(false), true]);
     assert.equal(steps[0].action, 'pay');
   },
+  'the phone changes only when a message reaches it'() {
+    const last = new Map();
+    walk((step, before) => {
+      const previous = step.action ? before : last.get('step');
+      last.set('step', step.state);
+      if (step.to === 'app' || step.from === 'app') return;
+      assert.deepEqual([step.state.shown, step.state.notice], [previous.shown, previous.notice], step.text);
+    });
+    assert.equal(play({}, 'buy', 'pay', 'refund').state.shown, 0);
+    assert.equal(play({ closes: true }, 'buy', 'pay', 'wait').state.shown, 0);
+    assert.equal(play({ closes: true }, 'buy', 'pay', 'wait', 'reopen').state.shown, 1);
+  },
   'a slow card gives a token first and the product later'() {
     assert.equal(play({ card: 'slowApprove' }, 'buy', 'pay').state.owned, 0);
     assert.equal(play({ card: 'slowApprove' }, 'buy', 'pay', 'wait').state.owned, 1);
