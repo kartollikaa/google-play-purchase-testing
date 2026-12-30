@@ -4,6 +4,8 @@ A step-by-step guide to checking in-app purchases on Android **with test cards a
 
 It is written first of all for **AI agents** that need to understand the mechanism, and works just as well for people.
 
+**[Try a test purchase in your browser](https://kartollikaa.github.io/google-play-purchase-testing/)**: pick a test card, tap Buy, and see what the app, Google and the server know.
+
 | You are | Start here |
 |---|---|
 | An agent | [AGENTS.md](AGENTS.md): facts, what to read for which task, and what you must not do. [llms.txt](llms.txt) has raw links |
@@ -178,6 +180,7 @@ Take what you need:
 | File | What is inside |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Entry point for agents: routing, limits, reporting |
+| [docs/index.html](docs/index.html), [docs/simulator.js](docs/simulator.js) | The site: a purchase simulator and a short introduction. GitHub Pages serves the `docs` folder |
 | [docs/how-it-works.md](docs/how-it-works.md) | The mechanism on one page |
 | [docs/trial.md](docs/trial.md) | The whole trial with checklists |
 | [docs/play-console.md](docs/play-console.md) | Testers, product, price, countries, turning on and off, refunds |

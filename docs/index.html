@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Play payment sandbox</title>
+<meta name="description" content="Test Google Play payments in your browser. Choose a case, tap Buy, and see what the app, Google and your server know. No real money.">
+<meta name="theme-color" content="#f6f6f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Google Play payment sandbox">
+<meta property="og:description" content="Choose a case, tap Buy, and see what the app, Google and your server know. No real money.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kartollikaa.github.io/google-play-purchase-testing/">
+<meta property="og:image" content="https://kartollikaa.github.io/google-play-purchase-testing/images/site.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231a1a1a'/%3E%3Cpath d='M9.500 16.500l4.500 4.500 9-10' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+color-scheme:light dark;
+--bg:#f6f6f6;--tile:#fff;--ink:#1a1a1a;--on-ink:#fff;--mut:#5f5f5f;--line:#dedede;--chip:#e8e8e8;--frame:#1a1a1a;--scrim:rgb(0 0 0/.4);
+--paid:#cdeed6;--wait:#f8e3a1;--fail:#fbd3ca;
+--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--t-small:14px;--t-note:15px;--t-body:17px;--t-sheet:22px;--t-title:28px;--t-big:clamp(28px,2.7vw,34px);
+--w-mid:500;--w-strong:600;--tight:-.022em;
+--r-button:28px;--r-chip:99px;--r-row:12px;--r-sheet:28px;--r-phone:48px;--r-screen:42px;--r-icon:20px;
+--ease:cubic-bezier(.23,1,.32,1)
+}
+@media(prefers-color-scheme:dark){:root{
+--bg:#121212;--tile:#232323;--ink:#f4f4f4;--on-ink:#121212;--mut:#a6a6a6;--line:#353535;--chip:#2c2c2c;--frame:#484848;--scrim:rgb(0 0 0/.6);
+--paid:#1d4d2f;--wait:#57450c;--fail:#662e22
+}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-body)/1.5 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2{font-size:var(--t-title);line-height:34px;font-weight:var(--w-strong);letter-spacing:var(--tight);text-wrap:balance}
+h3{font-size:var(--t-body);line-height:24px;font-weight:var(--w-strong)}
+a{color:inherit}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+svg{flex:none;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap{max-width:1208px;margin:0 auto;padding:0 32px}
+.pill{min-height:52px;border-radius:var(--r-button);padding:10px 26px;background:var(--ink);color:var(--on-ink);line-height:22px;font-weight:var(--w-strong);text-align:center;transition:scale .16s var(--ease)}
+.pill:active:not(:disabled){scale:.97}
+.pill.soft{background:var(--chip);color:var(--ink)}
+.pill:disabled{background:var(--chip);color:var(--mut)}
+.word{min-height:44px;font-size:var(--t-note);color:var(--mut)}
+.word:hover,.links a:hover b{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.state{display:inline-flex;align-items:center;gap:7px;border-radius:var(--r-chip);padding:4px 11px;background:var(--chip);font-size:var(--t-small);line-height:20px;font-weight:var(--w-mid);transition:background-color .25s}
+.state[data-tone=good]{background:var(--paid)}.state[data-tone=wait]{background:var(--wait)}.state[data-tone=bad]{background:var(--fail)}
+
+header{display:flex;justify-content:space-between;align-items:start;gap:24px;padding-top:24px!important;padding-bottom:24px!important}
+header p{color:var(--mut);line-height:24px;margin-top:2px}
+header a{flex:none;display:flex;align-items:center;min-height:44px;margin-top:-5px;text-decoration:none}
+
+.sim{display:grid;grid-template-columns:240px 300px minmax(0,1fr);grid-template-areas:"cases phone say" "cases phone facts" "cases phone acts" "cases phone more";grid-template-rows:auto auto auto 1fr;column-gap:clamp(32px,4.6vw,60px)}
+.cases{grid-area:cases}
+.cases>p{display:flex;justify-content:space-between;gap:12px;font-size:var(--t-note);line-height:20px;color:var(--mut);margin-bottom:8px}
+.cases ul{margin:0 -12px}
+.cases button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:6px 12px;border-radius:var(--r-row);font-size:var(--t-note);line-height:20px}
+.cases button:hover{background:var(--chip)}
+.cases [aria-current]{background:var(--chip);font-weight:var(--w-strong)}
+.pick{display:none;position:relative}
+.pick select{appearance:none;width:100%;min-height:48px;border-radius:var(--r-row);padding:0 44px 0 14px;background:var(--chip);font-size:16px;font-weight:var(--w-mid);text-overflow:ellipsis}
+.pick option{background:var(--tile);color:var(--ink)}
+.pick svg{position:absolute;right:14px;top:50%;translate:0 -50%;font-size:18px;pointer-events:none}
+
+.say{grid-area:say;min-height:188px}
+.big{display:block;margin-top:14px;font-size:var(--t-big);line-height:1.18;font-weight:var(--w-strong);letter-spacing:var(--tight);text-wrap:balance}
+.acts{grid-area:acts;min-height:100px;margin-top:24px}
+.quiet{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}
+.facts{grid-area:facts;border-bottom:1px solid var(--line)}
+.facts li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:6px 14px;min-height:52px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--t-note);line-height:20px}
+.facts li>span:first-child,.facts small{color:var(--mut);transition:color .25s}
+.facts .live>span:first-child{color:var(--ink);font-weight:var(--w-strong)}
+.facts .state{justify-self:start}
+.facts small{font-size:var(--t-note);text-align:right}
+.more{grid-area:more;margin-top:4px}
+.more>a{float:right;display:flex;align-items:center;text-decoration:none}
+summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary svg{transition:rotate .16s var(--ease)}
+[open]>summary svg{rotate:180deg}
+.more li{display:grid;grid-template-columns:176px 1fr;gap:16px;padding:6px 0;font-size:var(--t-note);line-height:20px}
+.more li>span:first-child{display:flex;align-items:center;align-self:start;gap:6px;color:var(--mut)}
+.more li svg{font-size:var(--t-small)}
+
+.phone{grid-area:phone;align-self:start;height:600px;padding:6px;border-radius:var(--r-phone);background:var(--frame)}
+.screen{position:relative;height:100%;border-radius:var(--r-screen);overflow:hidden;background:var(--tile);font-size:var(--t-note);line-height:20px}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;padding:24px 16px 16px}
+.view>p:first-child{text-align:center;color:var(--mut)}
+.goods{margin:auto 8px}
+.goods b{display:block;margin-bottom:16px;font-size:var(--t-title);line-height:34px;font-weight:var(--w-strong);letter-spacing:var(--tight)}
+.goods>span{display:flex;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.goods .up{animation:up .8s var(--ease)}
+.view .state{align-self:center;margin-bottom:16px}
+.view .state[hidden]{visibility:hidden}
+.screen .pill{display:block;width:100%}
+.dim{position:absolute;inset:0;background:var(--scrim);animation:fade .2s var(--ease)}
+.sheet{position:absolute;inset:auto 0 0;background:var(--tile);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:22px 16px 16px;animation:rise .28s var(--ease)}
+.sheet:has(.out){padding-bottom:6px}
+.sheet>:not(.pill,.out){margin-left:8px;margin-right:8px}
+.still .sheet,.still .dim{animation:none}
+.sheet .from,.sheet .test{color:var(--mut)}
+.sheet .test{margin-top:8px}
+.sum{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:var(--t-sheet);line-height:30px;font-weight:var(--w-strong);letter-spacing:var(--tight)}
+.way{display:flex;align-items:center;gap:12px;width:calc(100% - 16px);min-height:54px;padding:7px 0;border-top:1px solid var(--line)}
+.way span{flex:1}
+.way.now{margin-top:16px;margin-bottom:8px}
+.way u{color:var(--mut);text-underline-offset:3px}
+.way.on{font-weight:var(--w-strong)}
+.way svg{font-size:18px}
+.out{display:block;width:100%;min-height:48px;font-weight:var(--w-strong);text-align:center}
+.wait{text-align:center;padding:44px 0 48px;color:var(--mut)}
+.spin{width:36px;height:36px;margin:0 auto 16px;border-radius:50%;border:4px solid var(--chip);border-top-color:var(--ink);animation:spin .9s linear infinite}
+.sheet h3{font-size:var(--t-sheet);line-height:30px;letter-spacing:var(--tight);margin-bottom:8px}
+.sheet h3+p{margin-bottom:24px;color:var(--mut)}
+.home{align-items:center;justify-content:center;background:var(--bg)}
+.icon{display:grid;justify-items:center;gap:10px}
+.icon b{display:grid;place-items:center;width:72px;height:72px;border-radius:var(--r-icon);background:var(--ink);color:var(--on-ink);font-size:30px;transition:scale .16s var(--ease)}
+.icon:active b{scale:.95}
+
+.part{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px clamp(32px,4.6vw,60px);padding-top:clamp(72px,8vw,104px)}
+.part h2+p{margin-top:10px;color:var(--mut)}
+.part>:last-child{max-width:760px}
+.rows>li{border-top:1px solid var(--line);padding:16px 0 18px}
+.rows p{color:var(--mut)}
+.todo{counter-reset:n}
+.todo li{counter-increment:n;display:grid;grid-template-columns:28px 1fr}
+.todo li::before{content:counter(n);line-height:24px;color:var(--mut);font-variant-numeric:tabular-nums}
+.stop{margin-top:8px;border-radius:var(--r-row);padding:16px 20px;background:var(--ink);color:var(--on-ink);font-weight:var(--w-strong);line-height:24px}
+.links a{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:0 24px;padding:14px 0;border-top:1px solid var(--line);line-height:24px;text-decoration:none}
+.links b{font-weight:var(--w-strong)}
+.links span{color:var(--mut)}
+footer{padding-top:clamp(72px,8vw,104px)!important;padding-bottom:48px!important;color:var(--mut);font-size:var(--t-small);line-height:21px}
+footer p{max-width:50em}footer p+p{margin-top:6px}
+
+@keyframes rise{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes up{0%{background:var(--paid)}}
+@media(max-width:1080px){
+.sim{grid-template-columns:300px minmax(0,1fr);grid-template-areas:"cases cases" "phone say" "phone facts" "phone acts" "phone more";grid-template-rows:auto auto auto auto 1fr}
+.cases{margin-bottom:24px}.cases ul,.cases>p{display:none}.pick{display:block}
+.part{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+:root{--t-title:24px;--t-big:24px;--r-phone:42px;--r-screen:36px}
+.wrap{padding:0 20px}
+header{padding-top:14px!important;padding-bottom:12px!important}
+header p{font-size:var(--t-note);line-height:20px}
+h1,h2{line-height:30px}h1{font-size:20px}
+.sim{display:flex;flex-direction:column}
+.cases{margin-bottom:6px}
+.say{position:sticky;top:0;z-index:2;min-height:144px;padding:10px 0 12px;background:var(--bg)}
+.big{margin-top:8px;line-height:28px}
+.phone{align-self:center;width:100%;max-width:340px;height:410px}
+.view{padding-top:16px}
+.goods b{margin-bottom:10px}
+.way{min-height:46px}
+.acts{order:1;margin-top:14px;min-height:100px}
+.acts .pill{width:100%}
+.quiet{justify-content:center}
+.facts{order:2;margin-top:12px}
+.more{order:3}
+}
+@media(max-width:360px){.say{min-height:172px}}
+@media(max-width:480px){
+.facts li{grid-template-columns:84px minmax(0,1fr)}
+.facts small{grid-column:2;text-align:left;padding-left:2px}
+.facts small:empty{display:none}
+.links a,.more li{grid-template-columns:1fr;gap:2px}
+.guide-word{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div><h1>Google Play payment sandbox</h1><p>Choose a case, tap Buy, and see who knows what. No real money.</p></div>
+  <a class="word" href="https://github.com/kartollikaa/google-play-purchase-testing"><span class="guide-word">Guide on&nbsp;</span>GitHub</a>
+</header>
+<main class="wrap">
+<div class="sim">
+  <nav class="cases" aria-label="Test cases">
+    <p><span>Cases</span><span id="count"></span></p>
+    <ul id="cases"></ul>
+    <div class="pick"><select id="pick" aria-label="Test case"></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+  </nav>
+  <p class="say" role="status"><span class="state" id="who"></span><span class="big" id="text"></span></p>
+  <div class="phone" role="group" aria-label="Phone with your app"><div class="screen" id="screen"><noscript><p class="view">Turn on JavaScript to use the sandbox.</p></noscript></div></div>
+  <div class="acts" id="acts"></div>
+  <ul class="facts" id="facts" aria-label="Who knows what"></ul>
+  <div class="more">
+    <a class="word" href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/cases.md#the-table" id="guide"></a>
+    <details id="steps" hidden><summary class="word">All steps <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><ol id="log"></ol></details>
+  </div>
+</div>
+
+<section class="part" id="rules">
+  <h2>Three rules</h2>
+  <ol class="rows">
+    <li><h3>Add testers before you pay</h3><p>Put your Google account on the License testing list. Without it, a “test” purchase costs real money.</p></li>
+    <li><h3>A token is not a payment</h3><p>The app can get a token before the money arrives. Your server must ask Google. It delivers the product only after PURCHASED.</p></li>
+    <li><h3>Test more than success</h3><p>Try a decline, a wait, a closed app and a refund. Payment bugs hide there.</p></li>
+  </ol>
+</section>
+
+<section class="part" id="real">
+  <div><h2>Do it for real</h2><p>You need a Google Play developer account, an app with purchases, an Android phone and a server.</p></div>
+  <div>
+    <ol class="rows todo">
+      <li><div><h3>Add a tester</h3><p>Use the License testing list in Play Console.</p></div></li>
+      <li><div><h3>Create a product</h3><p>Set a price. Keep the product off for now.</p></div></li>
+      <li><div><h3>Install the app from Google Play</h3><p>Internal testing is the safest track.</p></div></li>
+      <li><div><h3>Turn the product on and tap Buy</h3><p>Read the payment window first. It must say that this is a test order.</p></div></li>
+      <li><div><h3>Try each case, then clean up</h3><p>Write down the results. Turn the product off.</p></div></li>
+    </ol>
+    <p class="stop">No test card in the window? Stop. That payment would be real.</p>
+  </div>
+</section>
+
+<section class="part">
+  <h2>Read the guide</h2>
+  <ul class="links">
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/trial.md"><b>Run a trial</b><span>Every step on a real phone</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/cases.md"><b>All 18 cases</b><span>What to do and what must happen</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/how-it-works.md"><b>How it works</b><span>The whole mechanism on one page</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/server.md"><b>The server</b><span>How to check a payment and deliver once</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/AGENTS.md"><b>For your AI agent</b><span>Give it this link before it writes purchase code</span></a></li>
+  </ul>
+</section>
+</main>
+<footer class="wrap">
+  <p>This is a simulation with an invented product. It is simplified: the real windows look different, and real waits take minutes. It covers one-time products, not subscriptions.</p>
+  <p>Not an official Google page. Google Play is a trademark of Google LLC.</p>
+</footer>
+
+<script src="simulator.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const NAMES = { app: 'Your app', google: 'Google', server: 'Your server' };
+const svg = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+const ICONS = { good: svg('M5 13l5 5 9-11'), bad: svg('M6 6l12 12M18 6L6 18'), wait: svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v4l3 2') };
+const ARROW = `${svg('M4 12h16M14 6l6 6-6 6')}<span class="sr"> to </span>`;
+const NOTICES = {
+  checking: ['One moment…', ''], waiting: ['Waiting for payment', 'wait'], paid: ['Delivered', 'good'],
+  failed: ['Not completed', 'bad'], returned: ['Refunded', 'bad'],
+};
+// `then` is the action that leads to this ending once the payment is over, `row` is the case in the guide's table.
+const ENDINGS = [
+  { id: 'paid', title: 'Paid and delivered', card: 'approve', trouble: 'none', row: 4, hint: 'Tap Buy, then Pay.' },
+  { id: 'closed', title: 'Window closed', card: 'approve', trouble: 'none', row: 2, hint: 'Tap Buy. Then close the window.' },
+  { id: 'declined', title: 'Card declined', card: 'decline', trouble: 'none', row: 3, hint: 'This card always says no. Tap Buy, then Pay.' },
+  { id: 'slowPaid', title: 'Slow card, then paid', card: 'slowApprove', trouble: 'none', row: 9, hint: 'This card needs a few minutes. Tap Buy, then Pay.' },
+  { id: 'slowDeclined', title: 'Slow card, then declined', card: 'slowDecline', trouble: 'none', row: 10, hint: 'This card says no after a few minutes. Tap Buy, then Pay.' },
+  { id: 'restart', title: 'Paid, but the app closed', card: 'approve', trouble: 'close', row: 14, hint: 'The app will close too early. Tap Buy, then Pay.' },
+  { id: 'twice', title: 'Same token sent twice', card: 'approve', trouble: 'none', row: 15, then: 'again', hint: 'Tap Buy, then Pay. Then send the token again.' },
+  { id: 'late', title: 'Server forgot to finish', card: 'approve', trouble: 'forget', row: 8, hint: 'The server will miss its last step. Tap Buy, then Pay.' },
+  { id: 'refund', title: 'Refund', card: 'approve', trouble: 'none', row: 13, then: 'refund', hint: 'Tap Buy, then Pay. Then refund the order.' },
+  { id: 'dispute', title: 'Buyer disputes the payment', card: 'chargeback', trouble: 'none', row: 12, then: 'skip', hint: 'The buyer will complain later. Tap Buy, then Pay.' },
+];
+const seen = new Set();
+let goal = ENDINGS[0];
+let reached = new Set();
+let state = Simulator.start();
+let shown = { screen: '', owned: 0 };
+let run = 0;
+let busy = false;
+let live = [];
+
+const button = (act, label, cls = '', extra = '') => `<button type="button" class="${cls}" data-act="${act}" ${extra}>${label}</button>`;
+const cardName = (id) => Simulator.CARDS.find((item) => item.id === id).name;
+function shop() {
+  const waiting = state.purchase?.google === 'PENDING';
+  const [notice, tone] = NOTICES[state.notice] ?? [];
+  const up = state.owned > shown.owned ? ' class="up"' : '';
+  return `<div class="view"><p>Your app</p>
+    <div class="goods"><b>Test product</b><span>Price<span>$0.99</span></span><span${up}>Owned<span>${state.owned}</span></span></div>
+    <p class="state" data-tone="${tone}" ${notice ? '' : 'hidden'}>${ICONS[tone] ?? ''}${notice}</p>
+    ${button('buy', waiting ? 'Waiting…' : state.purchase ? 'Buy again' : 'Buy', state.purchase || reached.size ? 'pill soft' : 'pill', waiting ? 'disabled' : '')}</div>`;
+}
+const out = button('close', 'Close', 'out', 'aria-label="Close the payment window"');
+const SHEETS = {
+  pay: () => `<p class="from">Google Play</p><div class="sum"><span>Test product</span><span>$0.99</span></div>
+    <p class="test">This is a test order, you will not be charged.</p>
+    ${button('choose', `<span>${cardName(state.card)}</span><u>Change</u>`, 'way now')}
+    ${button('pay', 'Pay', 'pill')}${out}`,
+  cards: () => `<h3>Choose a test card</h3>${Simulator.CARDS.map(({ id, name }) =>
+    button('card', `<span>${name}</span>${id === state.card ? `${ICONS.good}<span class="sr">, chosen</span>` : ''}`, `way${id === state.card ? ' on' : ''}`, `data-value="${id}"`)).join('')}${out}`,
+  busy: () => '<div class="wait"><div class="spin"></div>Processing…</div>',
+  declined: () => `<h3>Error</h3><p>Declined by the test card that always declines.</p>${button('dismiss', 'Got it', 'pill')}`,
+  owned: () => `<h3>Error</h3><p>You already own this item.</p>${button('dismiss', 'Got it', 'pill')}`,
+};
+
+function drawPhone() {
+  const box = $('screen');
+  const hadFocus = box.contains(document.activeElement);
+  box.classList.toggle('still', shown.screen !== 'shop' && shown.screen !== '');
+  box.innerHTML = state.screen === 'home'
+    ? `<div class="view home">${button('reopen', `<b>${svg('M7 4v16l13-8z')}</b>Your app`, 'icon', 'aria-label="Open your app"')}</div>`
+    : shop() + (SHEETS[state.screen] ? `<div class="dim"></div><div class="sheet" role="dialog" aria-label="Payment window">${SHEETS[state.screen]()}</div>` : '');
+  if (SHEETS[state.screen]) box.firstElementChild.inert = true;
+  if (busy) box.querySelectorAll('button').forEach((item) => { item.disabled = true; });
+  if (hadFocus && !busy) focusPhone();
+  shown = { screen: state.screen, owned: state.owned };
+}
+function focusPhone() {
+  $('screen').querySelector(SHEETS[state.screen] ? '.sheet .pill, .sheet .on' : '.pill:not(:disabled), .icon')?.focus({ preventScroll: true });
+}
+
+function drawFacts() {
+  const p = state.purchase;
+  const tones = { PENDING: 'wait', PURCHASED: 'good', CANCELLED: 'bad' };
+  const money = { waiting: 'No money yet', received: 'Money received', failed: 'The money never came', returned: 'Money returned' };
+  // Google does not document the state of a purchase refunded without revoke.
+  const unknown = p?.money === 'returned' && p.google === 'PURCHASED';
+  const google = p ? [unknown ? 'Not documented' : p.google, unknown ? '' : tones[p.google], money[p.money]] : ['No purchase'];
+  const server = {
+    received: ['Not delivered', 'wait', 'Not finished'],
+    delivered: ['Delivered', 'good', p?.finished ? 'Finished' : 'Not finished'],
+    revoked: [p?.deliveries ? 'Taken back' : 'Not delivered', 'bad', 'Closed'],
+  }[p?.server] ?? (p ? ['Knows nothing', 'bad', 'No token yet'] : ['No purchase']);
+  const app = state.screen === 'home' ? ['Closed', 'bad'] : NOTICES[state.notice] ?? ['Ready'];
+  $('facts').innerHTML = Object.entries({ app, google, server }).map(([id, [value, tone = '', line = '']]) =>
+    `<li class="${live.includes(id) ? 'live' : ''}"><span>${NAMES[id]}</span> <span class="state" data-tone="${tone}">${ICONS[tone] ?? ''}${value}</span> <small>${line}</small></li>`).join('');
+}
+
+function nextEnding() {
+  const from = ENDINGS.indexOf(goal);
+  return [...ENDINGS.slice(from + 1), ...ENDINGS.slice(0, from)].find(({ id }) => !seen.has(id));
+}
+function drawActs() {
+  const p = state.purchase;
+  const labels = {
+    reopen: 'Open the app again',
+    skip: p?.google === 'PENDING' ? 'Skip a few minutes' : p?.finished ? 'Skip ahead' : 'Skip 3 minutes',
+    again: 'Send token again',
+    refund: p?.server === 'delivered' ? 'Refund and take back' : 'Refund',
+    refundOnly: 'Refund only',
+  };
+  const list = Object.keys(labels).filter((name) => Simulator.can(state, name));
+  const main = !reached.has(goal.id) && list.includes(goal.then) ? goal.then : list.find((name) => ['reopen', 'skip'].includes(name));
+  const over = state.screen === 'shop' && (p || reached.size);
+  const next = !main && over && nextEnding();
+  const primary = main ? button(main, labels[main], 'pill') : next ? `<button type="button" class="pill" data-next="${next.id}">Next: ${next.title}</button>` : '';
+  const quiet = list.filter((name) => name !== main).map((name) => button(name, labels[name], 'word')).join('') + (over || p ? button('reset', 'Start over', 'word') : '');
+  $('acts').innerHTML = busy ? '' : primary + (quiet ? `<div class="quiet">${quiet}</div>` : '');
+}
+
+function drawCases() {
+  $('cases').innerHTML = ENDINGS.map(({ id, title }) => `<li><button type="button" data-ending="${id}" ${id === goal.id ? 'aria-current="true"' : ''}><span>${title}</span>${seen.has(id) ? `${ICONS.good}<span class="sr">, done</span>` : ''}</button></li>`).join('');
+  $('pick').innerHTML = ENDINGS.map(({ id, title }, index) => `<option value="${id}" ${id === goal.id ? 'selected' : ''}>${index + 1} of ${ENDINGS.length}: ${title}${seen.has(id) ? ', done' : ''}</option>`).join('');
+  $('count').textContent = `${seen.size} of ${ENDINGS.length} done`;
+  $('guide').textContent = `Case ${goal.row} in the guide`;
+}
+
+function say(who, text, tone = '') {
+  $('who').innerHTML = (ICONS[tone] ?? '') + who;
+  $('who').dataset.tone = tone;
+  $('text').textContent = text;
+}
+function draw() { drawPhone(); drawFacts(); drawActs(); }
+
+function reset(ending) {
+  run += 1;
+  busy = false;
+  goal = ending;
+  reached = new Set();
+  state = Simulator.start(goal.card, goal.trouble);
+  shown = { screen: '', owned: 0 };
+  $('log').innerHTML = '';
+  $('steps').hidden = true;
+  live = [];
+  say('Your turn', goal.hint);
+  draw();
+  drawCases();
+}
+
+// A closed window can end any case, so the list shows the case that really happened.
+function follow(id) {
+  if (!goal.then && !reached.has(goal.id)) goal = ENDINGS.find((item) => item.id === id);
+}
+
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+async function play(name, value) {
+  const steps = Simulator.act(state, name, value);
+  if (!steps.length || busy) return;
+  const mine = run += 1;
+  if (name === 'pay') $('log').innerHTML = '';
+  if (name === 'card' && value !== goal.card && goal.trouble === 'none') {
+    goal = ENDINGS.find((item) => item.card === value);
+    drawCases();
+  }
+  for (const [index, step] of steps.entries()) {
+    if (index) await wait(Math.max(1200, steps[index - 1].text.length * 36));
+    if (mine !== run) return;
+    busy = index < steps.length - 1;
+    state = step.state;
+    const who = step.from && step.to ? `${NAMES[step.from]}${ARROW}${NAMES[step.to]}` : NAMES[step.from ?? step.to] ?? 'Your turn';
+    say(who, step.text, step.tone);
+    live = [step.from, step.to];
+    if (step.from || step.to) {
+      $('log').insertAdjacentHTML('beforeend', `<li><span>${who}</span><span>${step.text}</span></li>`);
+      $('steps').hidden = false;
+    }
+    if (step.ending) { seen.add(step.ending); reached.add(step.ending); follow(step.ending); drawCases(); }
+    draw();
+  }
+  // The pressed button is gone by now, so the focus goes to the next useful one.
+  if (document.activeElement === document.body) {
+    const primary = $('acts').querySelector('.pill');
+    if (primary) primary.focus({ preventScroll: true }); else focusPhone();
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const act = event.target.closest('[data-act]')?.dataset;
+  if (act?.act === 'reset') { reset(goal); focusPhone(); }
+  else if (act) play(act.act, act.value);
+  const pick = event.target.closest('[data-ending], [data-next]')?.dataset;
+  if (pick) {
+    reset(ENDINGS.find(({ id }) => id === (pick.ending ?? pick.next)));
+    focusPhone();
+  }
+});
+$('pick').addEventListener('change', (event) => reset(ENDINGS.find(({ id }) => id === event.target.value)));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') play('close');
+});
+
+reset(ENDINGS[0]);
+}
+</script>
+</body>
+</html>
