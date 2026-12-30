@@ -141,19 +141,27 @@ header{display:flex;justify-content:space-between;align-items:start;gap:24px;pad
 .panel input:checked::after{translate:16px;background:var(--on-ink)}
 .panel fieldset:disabled input{opacity:.5}
 
-.part{padding-top:64px}
-.part>h2+p{margin-top:4px;color:var(--mut)}
+.ready{padding-top:48px}
+.ready>h2+p{margin-top:4px;color:var(--mut)}
 .cases{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cases button{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:22px;background:var(--tile);font-size:15px;line-height:20px;font-weight:500}
 .cases button:hover{background:var(--chip)}
 .cases [aria-current]{background:var(--ink)!important;color:var(--on-ink)}
-.todo{counter-reset:n;display:grid;grid-template-columns:repeat(5,1fr);gap:24px;margin-top:24px}
-.todo li{counter-increment:n;font-size:15px;line-height:22px;color:var(--mut)}
-.todo li::before{content:counter(n);display:block;margin-bottom:8px;padding-top:12px;border-top:2px solid var(--ink);color:var(--ink);font-weight:600}
-.todo h3{line-height:22px;margin-bottom:4px;color:var(--ink)}
-.stop{margin-top:28px;padding:16px 20px;border-radius:16px;background:var(--bad);font-weight:600}
-.links{display:flex;flex-wrap:wrap;gap:0 28px;margin-top:8px}
-.links a{display:inline-flex;align-items:center;min-height:44px;font-weight:500;text-underline-offset:4px;text-decoration-color:var(--faint)}
+.part{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px clamp(32px,4.6vw,60px);padding-top:clamp(72px,8vw,104px);font-size:17px;line-height:1.5}
+.part h2{font-size:28px;line-height:34px}
+.part h3{font-size:17px}
+.part h2+p{margin-top:10px;color:var(--mut)}
+.part>:last-child{max-width:760px}
+.rows>li{border-top:1px solid var(--line);padding:16px 0 18px}
+.rows p{color:var(--mut)}
+.todo{counter-reset:n}
+.todo li{counter-increment:n;display:grid;grid-template-columns:28px 1fr}
+.todo li::before{content:counter(n);line-height:24px;color:var(--mut);font-variant-numeric:tabular-nums}
+.stop{margin-top:8px;border-radius:12px;padding:16px 20px;background:var(--ink);color:var(--on-ink);font-weight:600;line-height:24px}
+.links a{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:0 24px;padding:14px 0;border-top:1px solid var(--line);line-height:24px;text-decoration:none}
+.links a:hover b{text-decoration:underline;text-underline-offset:4px}
+.links b{font-weight:600}
+.links span{color:var(--mut)}
 footer{padding-top:56px!important;padding-bottom:40px!important;color:var(--mut);font-size:14px;line-height:21px}
 footer p{max-width:52em}footer p+p{margin-top:6px}
 
@@ -166,7 +174,7 @@ footer p{max-width:52em}footer p+p{margin-top:6px}
 .sim{grid-template-columns:minmax(0,1fr)}
 #nudge{display:flex;justify-content:center;width:100%;margin-bottom:8px;background:var(--ink);color:var(--on-ink)}
 .panel{grid-area:auto;grid-template-columns:1fr 1fr;gap:24px;margin-top:12px}
-.todo{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.part{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:700px){
 .wrap{padding:0 16px}
@@ -193,10 +201,10 @@ h1{font-size:19px;line-height:26px}
 #text{font-size:16px;line-height:22px;min-height:66px}
 .keys{margin-top:0}
 .panel{grid-template-columns:1fr}
-.part{padding-top:48px}
-.todo{grid-template-columns:1fr;gap:16px}
-.todo li{position:relative;padding:12px 0 0 28px;border-top:1px solid var(--line)}
-.todo li::before{position:absolute;left:0;top:12px;padding:0;border:0;margin:0}
+.ready{padding-top:32px}
+.part h2{font-size:24px;line-height:30px}
+}
+@media(max-width:480px){.links a{grid-template-columns:1fr;gap:2px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -241,28 +249,43 @@ h1{font-size:19px;line-height:26px}
   </div>
 </div>
 
-<section class="part">
+<section class="ready">
   <h2>Watch a ready case</h2>
   <p>It plays by itself. Step in at any of your moves and do something else.</p>
   <ul class="cases" id="cases"></ul>
 </section>
 
-<section class="part">
-  <h2>Now test your own app</h2>
-  <ol class="todo">
-    <li><h3>Add a tester</h3>Put your Google account on the License testing list in Play Console. Without it, a “test” purchase costs real money.</li>
-    <li><h3>Create a product</h3>Set a price. Keep the product off for now.</li>
-    <li><h3>Install the app from Google Play</h3>Use Internal testing. While the product is on, everyone who has the app can buy it.</li>
-    <li><h3>Turn the product on and tap Buy</h3>Read the payment window first. It must say that this is a test order.</li>
-    <li><h3>Try each case, then clean up</h3>Write down the results. Turn the product off.</li>
+<section class="part" id="rules">
+  <h2>Three rules</h2>
+  <ol class="rows">
+    <li><h3>Add testers before you pay</h3><p>Put your Google account on the License testing list. Without it, a “test” purchase costs real money.</p></li>
+    <li><h3>A token is not a payment</h3><p>The app can get a token before the money arrives. Your server must ask Google. It delivers the product only after PURCHASED.</p></li>
+    <li><h3>Test more than success</h3><p>Try a decline, a wait, a closed app and a refund. Payment bugs hide there.</p></li>
   </ol>
-  <p class="stop">No test card in the window? Stop. That payment would be real.</p>
+</section>
+
+<section class="part" id="real">
+  <div><h2>Do it for real</h2><p>You need a Google Play developer account, an app with purchases, an Android phone and a server.</p></div>
+  <div>
+    <ol class="rows todo">
+      <li><div><h3>Add a tester</h3><p>Use the License testing list in Play Console.</p></div></li>
+      <li><div><h3>Create a product</h3><p>Set a price. Keep the product off for now.</p></div></li>
+      <li><div><h3>Install the app from Google Play</h3><p>Use Internal testing. While the product is on, everyone who has the app can buy it.</p></div></li>
+      <li><div><h3>Turn the product on and tap Buy</h3><p>Read the payment window first. It must say that this is a test order.</p></div></li>
+      <li><div><h3>Try each case, then clean up</h3><p>Write down the results. Turn the product off.</p></div></li>
+    </ol>
+    <p class="stop">No test card in the window? Stop. That payment would be real.</p>
+  </div>
+</section>
+
+<section class="part">
+  <h2>Read the guide</h2>
   <ul class="links">
-    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/trial.md">Trial, step by step</a></li>
-    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/cases.md">All 18 cases</a></li>
-    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/how-it-works.md">How it works</a></li>
-    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/server.md">What the server must do</a></li>
-    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/AGENTS.md">Rules for your AI agent</a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/trial.md"><b>Run a trial</b><span>Every step on a real phone</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/cases.md"><b>All 18 cases</b><span>What to do and what must happen</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/how-it-works.md"><b>How it works</b><span>The whole mechanism on one page</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/docs/server.md"><b>The server</b><span>How to check a payment and deliver once</span></a></li>
+    <li><a href="https://github.com/kartollikaa/google-play-purchase-testing/blob/main/AGENTS.md"><b>For your AI agent</b><span>Give it this link before it writes purchase code</span></a></li>
   </ul>
 </section>
 </main>
